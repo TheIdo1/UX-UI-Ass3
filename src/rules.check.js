@@ -1,50 +1,74 @@
-// node src/rules.check.js  — fails loudly if a return rule breaks.
 import assert from 'node:assert/strict';
-import { ORDERS, POLICY } from './data.js';
-import { quote, blockReason, pickupDays, addBusinessDays, addDays } from './rules.js';
+import { currentDay, ORDERS, PICKUP_WINDOWS, POLICY } from './data.js';
+import { addBusinessDays, addDays, blockReason, canCancel, canChangePickup, deadline, pickupDays, quote } from './rules.js';
 
-const today = new Date(2026, 10, 25); // Wednesday
-const [recent, older, old] = ORDERS.map(o => ({ ...o, delivered: addDays(today, -Math.round((Date.now() - o.delivered) / 864e5)) }));
-const item = (order, id, reason) => ({ ...order.items.find(i => i.id === id), reason });
+const today = new Date(2026, 10, 25);
+const [recent, second] = ORDERS.map(order => ({ ...order, delivered: addDays(today, -3) }));
+const item = (order, id, reason, input = {}) => ({
+  ...order.items.find(entry => entry.id === id), orderId: order.id, card: order.card,
+  reason, outcome: 'refund', ...input,
+});
+const dress = item(recent, 'dress', 'small');
+const jeans = item(second, 'jeans', 'regret');
+const pickup = { day: addDays(today, 1), window: PICKUP_WINDOWS[0] };
 
-// Who can be returned
-assert.equal(blockReason(recent.items[0], recent, today), null);
+assert.equal(currentDay(new Date('2026-11-24T23:00:00Z')).getDate(), 25);
+assert.equal(addDays(new Date(2026, 9, 25), 1).getDate(), 26);
+assert.equal(blockReason(dress, recent, addDays(recent.delivered, 14)), null);
+assert.match(blockReason(dress, recent, addDays(recent.delivered, 15)), /14/);
+assert.equal(deadline({ delivered: today }, recent).getTime(), addDays(today, 14).getTime());
 assert.match(blockReason(recent.items[3], recent, today), /היגייני/);
-assert.match(blockReason(old.items[0], old, today), /14/);
-assert.equal(blockReason(older.items[0], older, today), null);
-assert.match(blockReason(recent.items[0], recent, today, [{ id: 'R-5101', items: [{ id: 'dress' }] }]), /R-5101/);
+const history = [{ id: 'R-5101', items: [dress] }];
+assert.match(blockReason(dress, recent, today, history), /R-5101/);
+assert.equal(blockReason(dress, second, today, history), null, 'an item ID can occur in two orders');
 
-// Post is blocked for fragile and heavy items, with the item named
-let q = quote([item(recent, 'dress', 'small'), item(recent, 'perfume', 'regretSealed')], { method: 'post' }, today);
-assert.equal(q.methods.post.ok, false);
-assert.match(q.methods.post.why, /בושם/);
-assert.equal(q.method, null, 'a blocked method cannot stay selected');
-assert.equal(quote([item(older, 'suitcase', 'regret')], { method: null }, today).methods.post.ok, false);
-assert.equal(quote([item(recent, 'dress', 'small')], { method: null }, today).methods.post.ok, true);
+const undecided = { ...dress, outcome: undefined };
+const estimate = quote([undecided, jeans], { method: null }, today);
+assert.equal(estimate.refund, 428);
+assert.equal(estimate.method, null);
+assert.equal(estimate.detailsReady, false);
+assert.equal(quote([undecided], { method: 'store' }, today).ready, false);
+assert.equal(quote([undecided, jeans], { method: 'courier' }, today).refund, 393);
 
-// Costs: courier is paid only when every reason is the customer's
-const two = [item(recent, 'dress', 'small'), item(recent, 'sneakers', 'big')];
-const range = [addDays(today, 1), addDays(today, 3)];
-q = quote(two, { method: 'courier', range }, today);
-assert.equal(q.cost, POLICY.courierFee);
-assert.equal(q.refund, 189 + 349);
+const q = quote([dress, jeans], { method: 'courier', pickup }, today);
 assert.equal(q.ready, true);
-assert.equal(quote([item(recent, 'dress', 'defect'), item(recent, 'sneakers', 'big')], { method: 'courier', range }, today).cost, 0);
-assert.equal(quote(two, { method: 'post' }, today).cost, 0);
-assert.equal(quote(two, { method: 'store' }, today).cost, 0);
+assert.equal(q.gross, 428);
+assert.equal(q.refund, 393);
+assert.equal(q.dueNow, 0);
+assert.deepEqual(q.refunds.map(row => row.deduction), [15.46, 19.54]);
+assert.deepEqual(q.refunds.map(row => row.card), [recent.card, second.card]);
+assert.equal(q.eta.getTime(), new Date(2026, 11, 1).getTime());
 
-// Nothing can be confirmed until it is complete, and the customer is told what is missing
-q = quote([item(recent, 'dress'), item(recent, 'sneakers', 'big')], { method: 'courier' }, today);
-assert.deepEqual(q.missing, ['סיבה לשמלת מידי פשתן', 'מועד איסוף']);
-assert.equal(q.ready, false);
+const exchange = item(recent, 'sneakers', 'small', { outcome: 'exchange', size: '39' });
+const mixed = quote([jeans, exchange], { method: 'courier', pickup }, today);
+assert.equal(mixed.ready, true);
+assert.equal(mixed.refund, 204);
+assert.equal(mixed.refunds.length, 1);
+assert.equal(quote([exchange], { method: null }, today).refund, 0);
+assert.equal(quote([exchange], { method: 'courier', pickup }, today).dueNow, POLICY.courierFee);
+assert.equal(quote([exchange], { method: 'store' }, today).ready, true);
+assert.equal(quote([{ ...exchange, size: '40' }], { method: 'store' }, today).ready, false);
+assert.equal(quote([{ ...dress, reason: 'defect' }], { method: 'courier', pickup }, today).cost, 0);
+assert.equal(quote([], { method: 'store' }, today).ready, false);
+assert.equal(quote([dress], { method: 'courier' }, today).ready, false);
+assert.equal(quote([dress], { method: 'courier', pickup: { ...pickup, window: '18:00' } }, today).ready, false);
 
-// Calendar: no past days, no Saturdays; business days skip Friday and Saturday
-const days = pickupDays(today);
-assert(days.every(d => d > today && d.getDay() !== 6));
-assert.equal(days.length, 12);
-assert.equal(addBusinessDays(new Date(2026, 10, 26), 1).getDay(), 0, 'Thursday + 1 business day = Sunday');
-assert.equal(q.eta, null);
-const eta = quote(two, { method: 'courier', range: [addDays(today, 1), addDays(today, 1)] }, today).eta;
-assert.equal(eta.toDateString(), new Date(2026, 11, 1).toDateString(), 'pickup Thu 26.11 + 3 business days = Tue 1.12');
+assert.deepEqual(Object.keys(q.methods), ['courier', 'store']);
+assert.equal(quote([dress], { method: 'post' }, today).ready, false);
+assert.equal(quote([dress], { method: 'store' }, today).cost, 0);
 
+const request = { ...history[0], method: 'courier', step: 0, pickup: { ...pickup, day: addDays(today, 3) } };
+assert.equal(canChangePickup(request, addDays(today, 1)), true);
+assert.equal(canChangePickup(request, addDays(today, 2)), false);
+assert.equal(canChangePickup({ ...request, step: 1 }, today), false);
+assert.equal(canCancel(request), true);
+assert.equal(canCancel({ ...request, step: 1 }), false);
+const cancelled = { ...request, cancelled: true };
+assert.equal(canCancel(cancelled), false);
+assert.equal(canChangePickup(cancelled, today), false);
+assert.equal(blockReason(dress, recent, today, [cancelled]), null);
+
+assert(pickupDays(today).every(day => day > today && day.getDay() !== 6));
+assert.equal(pickupDays(today).length, 12);
+assert.equal(addBusinessDays(pickup.day, 1).getDay(), 0);
 console.log('rules: all checks passed');

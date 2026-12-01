@@ -1,35 +1,43 @@
 // All demo data lives here. Everything is fictional (DonkFashion is not a real store).
 // To swap an illustration for a real photo: drop the file in public/img/ and change its line in IMG.
 
-const DAY = 864e5;
-const today = new Date();
-today.setHours(0, 0, 0, 0);
-export const TODAY = today;
-const daysAgo = n => new Date(today.getTime() - n * DAY);
+
+const israelDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric', day: 'numeric',
+});
+
+export function currentDay(now = new Date()) {
+  const parts = Object.fromEntries(israelDate.formatToParts(now).map(part => [part.type, Number(part.value)]));
+  return new Date(parts.year, parts.month - 1, parts.day);
+}
+
+const today = currentDay();
+const daysAgo = n => new Date(today.getFullYear(), today.getMonth(), today.getDate() - n);
 
 export const IMG = {
-  banner: 'img/banner-home.svg',
+  banner: 'img/banner-home.jpg',
   dress: 'img/dress.jpg',
-  sneakers: 'img/sneakers.svg',
-  perfume: 'img/perfume.svg',
-  swimsuit: 'img/swimsuit.svg',
-  suitcase: 'img/suitcase.svg',
-  jeans: 'img/jeans.svg',
-  home1: 'img/home-1.svg',
-  home2: 'img/home-2.svg',
-  home3: 'img/home-3.svg',
-  home4: 'img/home-4.svg',
-  old1: 'img/old-1.svg',
-  old2: 'img/old-2.svg',
+  sneakers: 'img/sneakers.jpg',
+  perfume: 'img/perfume.jpg',
+  swimsuit: 'img/swimsuit.jpg',
+  suitcase: 'img/suitcase.jpg',
+  jeans: 'img/jeans.jpg',
+  home1: 'img/home-1.jpg',
+  home2: 'img/home-2.jpg',
+  home3: 'img/home-3.jpg',
+  home4: 'img/home-4.jpg',
+  old1: 'img/old-1.jpg',
+  old2: 'img/old-2.jpg',
 };
 
-export const CUSTOMER = { first: 'מיכל', last: 'לוי', email: 'michal.levi@example.com', card: '4821' };
+export const CUSTOMER = { first: 'דני', last: 'אבדיה', email: 'DeniAvdi@nba.goat', card: '6767' };
 
-// ASSUMPTIONS (not from the research): 14-day return window, free prepaid post label,
-// free courier when the store is at fault, tracking-number format, store address and hours.
+// Demo return policy and pickup availability.
+export const PICKUP_WINDOWS = ['09:00–13:00', '13:00–17:00'];
+
 export const POLICY = {
   windowDays: 14,
-  courierFee: 12, // Flow 4 in assignment 2
+  courierFee: 35,
   refundBusinessDays: 3, // Flow 2 in assignment 2
   pickupDaysAhead: 14,
   store: { name: 'DF סניף הדגל', address: 'שדרות רוטשילד 42, תל אביב', hours: 'א׳–ה׳ 10:00–21:00 · ו׳ 9:00–14:00' },
@@ -57,25 +65,25 @@ export const REASONS = {
 
 export const ORDERS = [
   {
-    id: 'DF-10482',
+    id: 'DF-10482', card: '4821',
     delivered: daysAgo(3),
     items: [
-      { id: 'dress', name: 'שמלת מידי פשתן', variant: 'ירוק זית · מידה M', price: 189, category: 'clothing', img: IMG.dress },
-      { id: 'sneakers', name: 'סניקרס עור', variant: 'לבן · מידה 38', price: 349, category: 'shoes', img: IMG.sneakers },
-      { id: 'perfume', name: 'בושם DF Bloom', variant: '50 מ״ל · בקבוק זכוכית', price: 229, category: 'beauty', fragile: true, img: IMG.perfume },
+      { id: 'dress', name: 'שמלת מידי פשתן', variant: 'ירוק זית · מידה M', price: 189, category: 'clothing', img: IMG.dress, sizes: [{ label: 'S', available: true }, { label: 'L', available: false }, { label: 'XL', available: true }] },
+      { id: 'sneakers', name: 'סניקרס עור', variant: 'לבן · מידה 38', price: 349, category: 'shoes', img: IMG.sneakers, sizes: [{ label: '37', available: true }, { label: '39', available: true }, { label: '40', available: false }] },
+      { id: 'perfume', name: 'בושם DF Bloom', variant: '50 מ״ל · בקבוק זכוכית', price: 229, category: 'beauty', img: IMG.perfume },
       { id: 'swimsuit', name: 'בגד ים שלם', variant: 'שחור · מידה S', price: 129, category: 'clothing', nonReturnable: 'מוצר היגייני, לא ניתן להחזרה', img: IMG.swimsuit },
     ],
   },
   {
-    id: 'DF-10377',
+    id: 'DF-10377', card: '9364',
     delivered: daysAgo(10),
     items: [
-      { id: 'suitcase', name: 'מזוודה קשיחה 24 אינץ׳', variant: 'אפור פחם', price: 499, category: 'luggage', heavy: true, img: IMG.suitcase },
-      { id: 'jeans', name: 'ג׳ינס גבוה', variant: 'כחול כהה · מידה 28', price: 239, category: 'clothing', img: IMG.jeans },
+      { id: 'suitcase', name: 'מזוודה קשיחה 24 אינץ׳', variant: 'אפור פחם', price: 499, category: 'luggage', img: IMG.suitcase },
+      { id: 'jeans', name: 'ג׳ינס גבוה', variant: 'כחול כהה · מידה 28', price: 239, category: 'clothing', img: IMG.jeans, delivered: daysAgo(8), sizes: [{ label: '27', available: true }, { label: '29', available: true }, { label: '30', available: false }] },
     ],
   },
   {
-    id: 'DF-09921',
+    id: 'DF-09921', card: '4821',
     delivered: daysAgo(40),
     items: [
       { id: 'knit', name: 'סוודר סריג', variant: 'שמנת · מידה M', price: 199, category: 'clothing', img: IMG.old1 },
