@@ -20,6 +20,8 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-8h.01',
   box: 'M4 8l8-4 8 4v8l-8 4-8-4V8Zm0 0l8 4 8-4M12 12v8',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4l3 2',
+  scan: 'M4 8V5h3m10 0h3v3M4 16v3h3m10 0h3v-3M8 9v6m3-6v6m3-6v6m3-6v6',
   return: 'M9 14l-4-4 4-4M5 10h9a5 5 0 0 1 0 10h-3',
   list: 'M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14m0 3h.01',
@@ -73,23 +75,38 @@ export function Sheet({ title, onClose, children, className = '' }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
+    // A modal dialog is laid out against the viewport. Cover only the interface it belongs to
+    // (the phone or the station), so in #both it opens over the right side.
+    const frame = element.parentElement.closest('.phone, .worker');
+    const place = () => {
+      if (!frame) return;
+      const r = frame.getBoundingClientRect();
+      Object.assign(element.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    };
+    place();
     element.showModal();
-    return () => { if (element.open) element.close(); };
+    // A confirm sheet can mark its main button, so Enter confirms (keyboard flow at the station).
+    element.querySelector('[data-autofocus]')?.focus();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      if (element.open) element.close();
+    };
   }, []);
 
   return (
     <dialog ref={dialog} className={`sheet ${className}`} aria-labelledby="sheet-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
-      onClick={event => {
-        if (event.currentTarget !== event.target) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
-      }}>
-      <div className="sheet-head">
-        <h2 id="sheet-title">{title}</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="סגירה"><Icon name="close" /></button>
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="sheet-panel">
+        <div className="sheet-head">
+          <h2 id="sheet-title">{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="סגירה"><Icon name="close" /></button>
+        </div>
+        {children}
       </div>
-      {children}
     </dialog>
   );
 }

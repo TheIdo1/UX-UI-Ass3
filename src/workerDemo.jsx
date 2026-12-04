@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CORRECTION_REASONS, DELAY_REASONS, ISSUES, POLICY, STATION } from './data.js';
 import {
   addBusinessDays, canRefund, correctionRoom, correctionTotal, groupItems, isApproved, isOverdue, isStoreFault,
@@ -18,11 +18,34 @@ const FILTERS = [
   { id: 'cancelled', label: 'בוטל', test: r => !!r.cancelled },
 ];
 
+// Queue groups, in workflow order. Inside a group, the newest request is first.
+const GROUPS = FILTERS.filter(f => ['handoff', 'intake', 'inspect', 'refund', 'done', 'cancelled'].includes(f.id));
+
+// Keyboard shortcuts for daily users. Keys are matched by physical position (event.code), so they also work
+// with the Hebrew layout. Buttons opt in with data-shortcut; the handler clicks them, so validation still runs.
+const SHORTCUTS = [
+  { keys: ['/'], text: 'מעבר לשדה הסריקה וההקלדה' },
+  { keys: ['S'], text: 'סמלץ קריאת ברקוד' },
+  { keys: ['↓', '↑'], text: 'הבקשה הבאה או הקודמת בתור' },
+  { keys: ['1–8'], text: 'סינון התור לפי שלב, לפי סדר הכפתורים' },
+  { keys: ['Enter'], text: 'הפעולה הראשית של השלב. נפתחת חלונית אישור, ו־Enter נוסף מאשר' },
+  { keys: ['A'], text: 'סימון הכל כהתקבל, בשלב הקליטה' },
+  { keys: ['D'], text: 'סימון עיכוב, או חזרה לטיפול רגיל' },
+  { keys: ['B'], text: 'חזרה לשלב קודם' },
+  { keys: ['Esc'], text: 'סגירת חלונית. בלי חלונית פתוחה: יציאה משדה, ואז סגירת הבקשה' },
+  { keys: ['?'], text: 'הצגת רשימת הקיצורים' },
+];
+const CODE_TO_SHORTCUT = { KeyS: 's', KeyA: 'a', KeyD: 'd', KeyB: 'b' };
+
 const names = items => items.map(item => item.name).join(', ');
 const sumNet = rows => rows.reduce((sum, row) => sum + Math.round(row.net * 100), 0) / 100;
 const issueOf = item => ISSUES.find(issue => issue.id === item.check?.issue);
 const methodText = ret => ret.method === 'courier' ? 'איסוף בשליח' : 'מסירה בחנות';
 const fullName = ret => `${ret.customer.first} ${ret.customer.last}`;
+const shortDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The worker's task at each step. Going back to step N means redoing this task.
+const taskName = (ret, step) => [ret.method === 'courier' ? 'אישור האיסוף' : 'מסירה בקופה', 'קליטת הפריטים', 'בדיקת הפריטים', 'בדיקה לפני הזיכוי'][step];
 
 // Operational wording for the worker; the stepper uses the customer's stage names (H2, H4).
 function workLabel(ret) {
@@ -36,45 +59,151 @@ function workLabel(ret) {
 }
 
 const tone = ret => ret.cancelled ? 'cancelled' : isOverdue(ret) ? 'alert' : ret.delay ? 'warn' : ret.step === 4 ? 'done' : '';
-const rank = ret => ret.cancelled ? 5 : ret.step === 4 ? 4 : isOverdue(ret) ? 0 : ret.delay ? 1 : 2;
 
 function timing(ret) {
   if (ret.cancelled) return `בוטלה ${timeHe(ret.cancelledAt)}`;
   if (isOverdue(ret)) return 'מעל 24 שעות מהקליטה';
   if (ret.delay) return `מתעכב · צפי ${dateHe(ret.delay.until)}`;
-  if (ret.step === 0) return ret.method === 'courier' ? `איסוף ${dateHe(ret.pickup.day)} · ${ret.pickup.window}` : `נפתחה ${dateHe(ret.created)}`;
+  if (ret.step === 0) return ret.method === 'courier' ? `איסוף ${dateHe(ret.pickup.day)} · ${ret.pickup.window}` : 'הלקוח יגיע לקופה';
   if (ret.step === 4) return ret.refundedAt ? `זוכה ${dateHe(ret.refundedAt)}` : 'נסגרה';
   if (ret.eta) return `צפי זיכוי ${dateHe(ret.eta)}`;
   return ret.handedAt ? `${ret.method === 'courier' ? 'נאסף' : 'נמסר'} ${timeHe(ret.handedAt)}` : '';
 }
 
+// What a scanner can read right now: the barcode on the phone of a customer at the counter (store, before
+// handoff), or the return label on a package waiting for intake. Prefer one that is not already open.
+function scanTarget(returns, selected) {
+  const ready = returns.filter(r => !r.cancelled && ((r.step === 0 && r.method === 'store') || r.step === 1))
+    .sort((a, b) => a.step - b.step || b.created - a.created);
+  return ready.find(r => r.id !== selected) ?? ready[0];
+}
+
+const STATION_SIZE = { width: 1440, height: 900 };
+// The station is a fixed 1440×900 screen. Scale it down to the room next to the phone (or the window).
+function useFitScale(ref) {
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const layout = ref.current.parentElement;
+    const phone = layout.querySelector('.phone');
+    // Measure against the window, not the layout: the layout itself grows with the station.
+    function measure() {
+      const page = getComputedStyle(layout.parentElement);
+      const stacked = matchMedia('(max-width: 850px)').matches;
+      const side = phone.hidden || stacked ? 0 : phone.offsetWidth + (parseFloat(getComputedStyle(layout).columnGap) || 0);
+      const width = document.documentElement.clientWidth - parseFloat(page.paddingLeft) - parseFloat(page.paddingRight) - side;
+      // The page is centered vertically, so take the nav's height inside the page, not the layout's position on screen.
+      const above = layout.getBoundingClientRect().top - layout.parentElement.getBoundingClientRect().top;
+      const height = stacked ? Infinity : window.innerHeight - above - parseFloat(page.paddingBottom);
+      setScale(Math.min(1, width / STATION_SIZE.width, height / STATION_SIZE.height));
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(phone);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, [ref]);
+  return scale;
+}
+
 export function WorkerDemo({ returns, onAction, today }) {
   const [query, setQuery] = useState('');
   const [miss, setMiss] = useState('');
+  const [scan, setScan] = useState({ state: 'idle' });
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
+  const fit = useRef(null);
+  const scale = useFitScale(fit);
   const ret = returns.find(entry => entry.id === selected);
   const active = FILTERS.find(f => f.id === filter);
-  const queue = returns.filter(active.test).sort((a, b) => rank(a) - rank(b) || a.created - b.created);
+  const groups = GROUPS.map(group => ({
+    ...group, entries: returns.filter(r => active.test(r) && group.test(r)).sort((a, b) => b.created - a.created),
+  })).filter(group => group.entries.length);
+  const queue = groups.flatMap(group => group.entries);
+  const station = useRef(null);
+  const scanField = useRef(null);
+  const [showKeys, setShowKeys] = useState(false);
 
+  // Always read the latest state from the listener without re-subscribing every render.
+  const onKey = useRef(null);
+  onKey.current = event => {
+    const root = station.current;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest?.('.phone') || document.querySelector('dialog[open]')) return;
+    const typing = event.target.closest?.('input, select, textarea');
+    if (typing) {
+      if (event.key === 'Escape') typing.blur();
+      return;
+    }
+    const press = name => root.querySelector(`[data-shortcut="${name}"]:not(:disabled)`)?.click();
+    const index = queue.findIndex(entry => entry.id === selected);
+    let handled = true;
+    if ((event.code === 'Slash' && event.shiftKey) || event.key === '?') setShowKeys(true);
+    else if (event.code === 'Slash') scanField.current.focus();
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const next = queue[index === -1 ? 0 : Math.min(queue.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)))];
+      if (next) { setSelected(next.id); setMiss(''); }
+    } else if (/^Digit[1-8]$/.test(event.code)) setFilter(FILTERS[Number(event.code.slice(5)) - 1].id);
+    else if (event.key === 'Enter') {
+      // A focused button (other than a queue row) keeps its native Enter.
+      if (event.target.closest?.('button, a, summary, label') && !event.target.closest('.queue-row')) return;
+      press('enter');
+    } else if (event.key === 'Escape' && selected) setSelected(null);
+    else if (CODE_TO_SHORTCUT[event.code] && !event.shiftKey) press(CODE_TO_SHORTCUT[event.code]);
+    else handled = false;
+    if (handled) event.preventDefault();
+  };
+  useEffect(() => {
+    const listener = event => onKey.current(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
+  function open(found) {
+    setMiss('');
+    setQuery('');
+    scanField.current.blur(); // hand the keyboard to the case, so Enter runs the stage action
+    setSelected(found.id);
+    if (!active.test(found)) setFilter('all');
+  }
   // A keyboard-style scanner types the ID and presses Enter. Accept R-5101, r5101 or just 5101.
   function find(event) {
     event.preventDefault();
     const typed = query.trim();
+    if (!typed) return;
     const digits = typed.toUpperCase().replace(/\s/g, '').match(/^R?-?(\d+)$/);
     const found = digits && returns.find(entry => entry.id === `R-${digits[1]}`);
+    setScan({ state: 'idle' });
     if (!found) {
       setMiss(typed);
       return;
     }
+    open(found);
+  }
+  // Demo stand-in for the hardware scanner: it "reads" the next barcode in the workflow and types it, like the real one.
+  async function simulateScan() {
+    const target = scanTarget(returns, selected);
     setMiss('');
-    setQuery('');
-    setSelected(found.id);
-    if (!active.test(found)) setFilter('all');
+    if (!target) {
+      setScan({ state: 'none' });
+      return;
+    }
+    setScan({ state: 'reading' });
+    for (let i = 1; i <= target.id.length; i++) {
+      setQuery(target.id.slice(0, i));
+      await sleep(45);
+    }
+    setScan({ state: 'read', id: target.id, source: target.step === 0 ? 'מהטלפון של הלקוח' : 'מתווית החבילה' });
+    open(target);
   }
 
+  const help = miss ? <>לא נמצאה החזרה <bdi>{miss}</bdi>. הקלידו את המספר שמתחת לברקוד בטלפון של הלקוח (לדוגמה 5101), או בחרו מהתור.</>
+    : scan.state === 'none' ? 'אין כרגע ברקוד לסריקה: אין לקוח שממתין בקופה ואין חבילה שממתינה לקליטה.'
+    : scan.state === 'read' ? <>נסרק ברקוד <bdi>{scan.id}</bdi> {scan.source}. הבקשה נפתחה.</>
+    : 'הברקוד לא נקרא? הקלידו את הספרות שמתחת לברקוד ולחצו Enter.';
+
   return (
-    <section className="worker" aria-label="מרכז ההחזרות" dir="rtl">
+    <div className="worker-fit" ref={fit} style={{ width: STATION_SIZE.width * scale, height: STATION_SIZE.height * scale }}>
+    <section className="worker" ref={station} aria-label="מרכז ההחזרות" dir="rtl" style={{ transform: `scale(${scale})` }}>
       <header className="worker-header">
         <div className="worker-brand">
           <span className="logo" aria-hidden="true">DF</span>
@@ -83,20 +212,34 @@ export function WorkerDemo({ returns, onAction, today }) {
         <form className="worker-search" onSubmit={find} role="search">
           <label htmlFor="worker-scan">סריקה או הקלדה של מספר החזרה</label>
           <div className="worker-search-row">
-            <input id="worker-scan" dir="ltr" autoFocus value={query} placeholder="R-5101 או 5101" autoComplete="off"
-              aria-describedby="scan-help" aria-invalid={!!miss}
-              onChange={e => { setQuery(e.target.value); setMiss(''); }} />
-            <button className="btn primary" disabled={!query.trim()}><Icon name="search" size={20} />איתור</button>
+            <input id="worker-scan" ref={scanField} dir="ltr" autoFocus value={query} placeholder="R-5101 או 5101" autoComplete="off"
+              aria-describedby="scan-help" aria-invalid={!!miss} readOnly={scan.state === 'reading'}
+              onChange={e => { setQuery(e.target.value); setMiss(''); setScan({ state: 'idle' }); }} />
+            <button className="btn primary" disabled={!query.trim() || scan.state === 'reading'}><Icon name="search" size={20} />איתור</button>
+            <button type="button" className="btn scan-sim" onClick={simulateScan} disabled={scan.state === 'reading'}
+              data-shortcut="s" aria-keyshortcuts="S" title="קיצור: S">
+              <Icon name="scan" size={20} />{scan.state === 'reading' ? 'קורא ברקוד…' : 'סמלץ קריאת ברקוד'}
+            </button>
           </div>
-          <p id="scan-help" className={miss ? 'scan-miss' : 'scan-help'} role={miss ? 'alert' : undefined}>
-            {miss ? <>לא נמצאה החזרה <bdi>{miss}</bdi>. הקלידו את המספר שמתחת לברקוד בטלפון של הלקוח (לדוגמה 5101), או בחרו מהתור.</>
-              : 'הברקוד לא נקרא? הקלידו את הספרות שמתחת לברקוד ולחצו Enter.'}
-          </p>
+          <p id="scan-help" className={miss || scan.state === 'none' ? 'scan-miss' : 'scan-help'}
+            role={miss || scan.state === 'none' ? 'alert' : 'status'}>{help}</p>
         </form>
+        <button className="icon-btn keys-btn" onClick={() => setShowKeys(true)} aria-label="קיצורי מקלדת" aria-keyshortcuts="Shift+/" title="קיצורי מקלדת (?)">
+          <Icon name="info" />
+        </button>
       </header>
+      {showKeys && <Sheet className="desk" title="קיצורי מקלדת" onClose={() => setShowKeys(false)}>
+        <p className="muted">הקיצורים פועלים כשהמיקוד אינו בשדה הקלדה. אחרי סריקה או איתור, המיקוד עובר לבקשה.</p>
+        <table className="keys-table">
+          <tbody>{SHORTCUTS.map(row => (
+            <tr key={row.text}><th>{row.keys.map((key, i) => <span key={key}>{i > 0 && ' / '}<kbd>{key}</kbd></span>)}</th><td>{row.text}</td></tr>
+          ))}</tbody>
+        </table>
+        <div className="stage-actions"><button className="btn primary" data-autofocus onClick={() => setShowKeys(false)}>הבנתי</button></div>
+      </Sheet>}
       <div className="worker-layout">
         <aside className="worker-queue" aria-label="תור החזרות">
-          <h2>תור החזרות</h2>
+          <h2>תור החזרות <span className="queue-sort">לפי שלב, ובכל שלב לפי תאריך פתיחה (החדשה למעלה)</span></h2>
           <div className="filters" role="group" aria-label="סינון לפי שלב">
             {FILTERS.map(f => (
               <button key={f.id} className="filter" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
@@ -104,12 +247,18 @@ export function WorkerDemo({ returns, onAction, today }) {
               </button>
             ))}
           </div>
-          {queue.length ? <ul className="queue-list">
-            {queue.map(entry => (
+          {groups.length ? groups.map(group => (
+            <section key={group.id} className="queue-group" aria-labelledby={`group-${group.id}`}>
+              <h3 id={`group-${group.id}`}>{group.label}<span className="count">{group.entries.length}</span></h3>
+              <ul className="queue-list">
+            {group.entries.map(entry => (
               <li key={entry.id}>
                 <button className="queue-row" aria-current={entry.id === selected ? 'true' : undefined}
                   onClick={() => { setSelected(entry.id); setMiss(''); }}>
-                  <span className="queue-top"><strong><bdi>{entry.id}</bdi></strong><span className={`stage-chip ${tone(entry)}`}>{workLabel(entry)}</span></span>
+                  <span className="queue-top">
+                    <span><strong><bdi>{entry.id}</bdi></strong> <span className="queue-date">נפתחה {shortDate(entry.created)}</span></span>
+                    <span className={`stage-chip ${tone(entry)}`}>{workLabel(entry)}</span>
+                  </span>
                   <span className="queue-mid">
                     {fullName(entry)} · <Icon name={entry.method === 'courier' ? 'truck' : 'store'} size={16} />{methodText(entry)} · {count(entry.items.length)}
                   </span>
@@ -117,29 +266,45 @@ export function WorkerDemo({ returns, onAction, today }) {
                 </button>
               </li>
             ))}
-          </ul> : <p className="muted queue-empty">אין בקשות בסינון ״{active.label}״.</p>}
+              </ul>
+            </section>
+          )) : <p className="muted queue-empty">אין בקשות בסינון ״{active.label}״.</p>}
         </aside>
-        {ret ? <Case key={ret.id} ret={ret} onAction={onAction} today={today} /> : (
+        {ret ? <Case key={ret.id} ret={ret} onAction={onAction} today={today} onClose={() => setSelected(null)} /> : (
           <div className="worker-card case-empty">
             <Icon name="box" size={40} />
             <h2>אין בקשה פתוחה</h2>
-            <p>סרקו את הברקוד מהטלפון של הלקוח, או בחרו בקשה מהתור.</p>
-            <p className="muted">בראש התור: בקשות שנקלטו לפני יותר מ־24 שעות ולא נבדקו (באדום) ובקשות מתעכבות (בכתום).</p>
+            <p>סרקו את הברקוד מהטלפון של הלקוח או מתווית החבילה, או בחרו בקשה מהתור.</p>
+            <p className="muted">בתור: בקשות שנקלטו לפני יותר מ־24 שעות ולא נבדקו מסומנות באדום, ובקשות מתעכבות בכתום.</p>
           </div>
         )}
       </div>
     </section>
+    </div>
   );
 }
 
-function Case({ ret, onAction, today }) {
+function Case({ ret, onAction, today, onClose }) {
   // `event` posts a notification to the customer's phone (see returnState.js).
   const act = (patch, text, event) => onAction(ret.id, ret.step, patch, text, event);
+  // One confirmation dialog for every move to the next stage (H5): { title, body, ok, run }.
+  const [ask, setAsk] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const live = !ret.cancelled;
+  const canDelay = live && ret.step > 0 && ret.step < 4;
+  const canBack = live && ret.step > 0 && !ret.refunded;
+  const back = target => setSheet({ type: 'back', target });
+  const stage = { ret, act, ask: setAsk, back, today };
   return (
     <article className="worker-card" aria-labelledby="case-title">
       <header className="case-head">
-        <div>
-          <h2 id="case-title">החזרה <bdi>{ret.id}</bdi> <span className={`stage-chip ${tone(ret)}`}>{workLabel(ret)}</span></h2>
+        <div className="case-title-block">
+          <div className="case-title-row">
+            <h2 id="case-title">החזרה <bdi>{ret.id}</bdi> <span className={`stage-chip ${tone(ret)}`}>{workLabel(ret)}</span></h2>
+            {canDelay && (ret.delay
+              ? <button className="btn secondary small" data-shortcut="d" aria-keyshortcuts="D" title="קיצור: D" onClick={() => act(r => r.delay && { delay: null }, 'הבקשה חזרה לטיפול רגיל', 'resumed')}>חזרה לטיפול רגיל</button>
+              : <button className="btn secondary small" data-shortcut="d" aria-keyshortcuts="D" title="קיצור: D" onClick={() => setSheet({ type: 'delay' })}><Icon name="clock" size={18} />סימון עיכוב ועדכון צפי</button>)}
+          </div>
           <p className="muted">{fullName(ret)} · <bdi>{ret.customer.email}</bdi> · נפתחה {timeHe(ret.created)}</p>
         </div>
         <div className="case-method">
@@ -148,6 +313,7 @@ function Case({ ret, onAction, today }) {
             <span className="muted block">{ret.method === 'courier' ? <>{dateHe(ret.pickup.day)} · <bdi>{ret.pickup.window}</bdi></> : POLICY.store.name}</span>
           </span>
         </div>
+        <button className="icon-btn case-close" onClick={onClose} aria-label="סגירת הבקשה וחזרה למסך הראשי"><Icon name="close" /></button>
       </header>
       {ret.cancelled ? <>
         <div className="notice cancelled" role="status">
@@ -156,19 +322,64 @@ function Case({ ret, onAction, today }) {
         </div>
         <Items items={ret.items} render={item => <ItemRow key={item.key} item={item} />} />
       </> : <>
-        <Stepper ret={ret} />
-        <DelayControl ret={ret} act={act} today={today} />
-        {ret.step === 0 && <Handoff ret={ret} act={act} />}
-        {ret.step === 1 && <Intake ret={ret} act={act} today={today} />}
-        {ret.step === 2 && <Inspection ret={ret} act={act} />}
-        {ret.step === 3 && <Review ret={ret} act={act} />}
-        {ret.step === 4 && <Done ret={ret} act={act} />}
+        <div className="stepper-bar">
+          {canBack && <button className="btn secondary small" onClick={() => back(ret.step - 1)}
+            data-shortcut="b" aria-keyshortcuts="B" title="קיצור: B"><Icon name="back" size={18} />חזרה לשלב קודם</button>}
+          <Stepper ret={ret} />
+        </div>
+        <DelayStatus ret={ret} />
+        {ret.step === 0 && <Handoff {...stage} />}
+        {ret.step === 1 && <Intake {...stage} />}
+        {ret.step === 2 && <Inspection {...stage} />}
+        {ret.step === 3 && <Review {...stage} />}
+        {ret.step === 4 && <Done {...stage} />}
       </>}
       <details className="case-log">
         <summary>היסטוריית טיפול ({ret.log?.length ?? 0})</summary>
         <ol>{[...(ret.log ?? [])].reverse().map((entry, i) => <li key={i}><time>{timeHe(entry.at)}</time>{entry.text}</li>)}</ol>
       </details>
+      {ask && <Sheet className="desk" title={ask.title} onClose={() => setAsk(null)}>
+        {ask.body}
+        <div className="stage-actions">
+          <button className="btn secondary" onClick={() => setAsk(null)}>חזרה</button>
+          <button className="btn primary" data-autofocus onClick={() => { setAsk(null); ask.run(); }}>{ask.ok}</button>
+        </div>
+      </Sheet>}
+      {sheet?.type === 'delay' && <DelaySheet ret={ret} act={act} today={today} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'back' && <BackSheet ret={ret} act={act} initial={sheet.target} onClose={() => setSheet(null)} />}
     </article>
+  );
+}
+
+// Any earlier stage can be reopened until money has moved (H3). Marks already made stay as defaults.
+function BackSheet({ ret, act, initial, onClose }) {
+  const [target, setTarget] = useState(initial);
+  const steps = [...Array(ret.step).keys()];
+  function confirm() {
+    onClose();
+    act(r => !r.refunded && r.step > target && {
+      step: target, refundedAt: null,
+      ...(target < 2 && { receivedAt: null, eta: null }),
+      ...(target < 1 && { handedAt: null }),
+    }, `הבקשה הוחזרה לשלב ״${taskName(ret, target)}״`);
+  }
+  return (
+    <Sheet className="desk" title="חזרה לשלב קודם" onClose={onClose}>
+      <p>עוד לא בוצע זיכוי, ולכן אפשר לחזור לשלב קודם ולתקן. הסימונים שכבר נעשו נשמרים, ואפשר לשנות אותם.</p>
+      <fieldset className="choices">
+        <legend>לאיזה שלב לחזור?</legend>
+        {steps.map(step => (
+          <label key={step} className="radio">
+            <input type="radio" name="back-step" checked={target === step} onChange={() => setTarget(step)} />{taskName(ret, step)}
+          </label>
+        ))}
+      </fieldset>
+      {target === 0 && <p className="notice">{ret.method === 'courier' ? 'אישור האיסוף יבוטל' : 'אישור המסירה בקופה יבוטל'}, והבקשה תחזור ל״{workLabel({ ...ret, step: 0 })}״. הלקוח יוכל שוב לבטל אותה באפליקציה.</p>}
+      <div className="stage-actions">
+        <button className="btn secondary" onClick={onClose}>ביטול</button>
+        <button className="btn primary" data-autofocus onClick={confirm}>חזרה ל{taskName(ret, target)}</button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -220,7 +431,7 @@ function Stage({ title, help, children, actions, error }) {
   );
 }
 
-function Handoff({ ret, act }) {
+function Handoff({ ret, act, ask }) {
   const courier = ret.method === 'courier';
   const exchanges = ret.items.filter(item => item.outcome === 'exchange');
   const [given, setGiven] = useState([]);
@@ -231,15 +442,24 @@ function Handoff({ ret, act }) {
       setError(`סמנו שהמידה החלופית נמסרה ללקוח עבור: ${names(left)}`);
       return;
     }
-    act({ step: 1, handedAt: new Date(), delay: null },
-      (courier ? 'השליח אסף את הפריטים' : 'הפריטים נמסרו בקופה') + (exchanges.length ? ` · נמסרה מידה חלופית: ${names(exchanges)}` : ''),
-      courier ? 'collected' : 'droppedOff');
+    ask({
+      title: courier ? 'לאשר שהשליח אסף את הפריטים?' : 'לאשר את המסירה בקופה?',
+      body: <>
+        <p>{count(ret.items.length)} של {fullName(ret)}: {names(ret.items)}.</p>
+        {exchanges.length > 0 && <p>מידה חלופית נמסרה: {exchanges.map(item => `${item.name} (מידה ${item.size})`).join(', ')}.</p>}
+        <p className="muted">הבקשה תעבור לקליטה. הלקוח יקבל הודעה, ולא יוכל עוד לבטל את הבקשה באפליקציה.</p>
+      </>,
+      ok: courier ? 'אישור האיסוף' : 'אישור המסירה',
+      run: () => act({ step: 1, handedAt: new Date(), delay: null },
+        (courier ? 'השליח אסף את הפריטים' : 'הפריטים נמסרו בקופה') + (exchanges.length ? ` · נמסרה מידה חלופית: ${names(exchanges)}` : ''),
+        courier ? 'collected' : 'droppedOff'),
+    });
   }
   return (
     <Stage title={courier ? 'אישור איסוף בשליח' : 'מסירה בקופה'} error={error}
       help={courier ? 'בדרך כלל השליח מאשר את האיסוף באפליקציה שלו. באב־הטיפוס מאשרים אותו כאן.'
         : <>ודאו שהמספר שמתחת לברקוד בטלפון של הלקוח הוא <bdi>{ret.id}</bdi> ושכל הפריטים ברשימה נמסרו.</>}
-      actions={<button className="btn primary" onClick={confirm}>{courier ? 'אישור שהשליח אסף' : 'אישור מסירה בקופה'}</button>}>
+      actions={<button className="btn primary" data-shortcut="enter" aria-keyshortcuts="Enter" onClick={confirm}>{courier ? 'אישור שהשליח אסף' : 'אישור מסירה בקופה'}</button>}>
       <Items items={ret.items} render={item => (
         <ItemRow key={item.key} item={item}>
           {item.outcome === 'exchange' && <label className="radio">
@@ -267,7 +487,7 @@ function Choice({ name, value, options, onChange, legend }) {
   );
 }
 
-function Intake({ ret, act, today }) {
+function Intake({ ret, act, today, ask, back }) {
   const [marks, setMarks] = useState(() => Object.fromEntries(ret.items.map(item => [item.key, item.received ?? null])));
   const [error, setError] = useState('');
   const mark = (key, value) => { setMarks(m => ({ ...m, [key]: value })); setError(''); };
@@ -279,16 +499,27 @@ function Intake({ ret, act, today }) {
     }
     const items = ret.items.map(item => ({ ...item, received: marks[item.key] }));
     const refundable = items.some(item => item.received && item.outcome !== 'exchange');
-    act({ step: 2, items, receivedAt: new Date(), delay: null, eta: refundable ? addBusinessDays(today, POLICY.refundBusinessDays) : null },
-      `נקלטו ${items.filter(item => item.received).length} מתוך ${items.length} פריטים`,
-      items.every(item => item.received) ? 'received' : 'receivedPartial');
+    const missing = items.filter(item => !item.received);
+    ask({
+      title: 'לסיים את הקליטה?',
+      body: <>
+        <p>נקלטו {items.length - missing.length} מתוך {count(items.length)}.</p>
+        {missing.length > 0 && <p className="warn-text">חסר: {names(missing)}. לא ייכלל בזיכוי, והלקוח יקבל הודעה שהפריט לא התקבל.</p>}
+        <p className="muted">הבקשה תעבור לבדיקה. שעון 24 השעות לבדיקה מתחיל עכשיו.</p>
+      </>,
+      ok: 'סיום קליטה ומעבר לבדיקה',
+      run: () => act({ step: 2, items, receivedAt: new Date(), delay: null, eta: refundable ? addBusinessDays(today, POLICY.refundBusinessDays) : null },
+        `נקלטו ${items.length - missing.length} מתוך ${items.length} פריטים`,
+        missing.length ? 'receivedPartial' : 'received'),
+    });
   }
   return (
     <Stage title="קליטת הפריטים" error={error}
       help="פתחו את החבילה וסמנו לכל פריט אם הוא נמצא בה. פריט חסר לא ייכלל בזיכוי, והלקוח יראה שהפריט לא התקבל."
       actions={<>
-        <button className="btn secondary" onClick={() => setMarks(Object.fromEntries(ret.items.map(item => [item.key, true])))}>סימון הכל כהתקבל</button>
-        <button className="btn primary" onClick={confirm}>סיום קליטה</button>
+        <button className="btn secondary" onClick={() => back(0)}>חזרה ל{taskName(ret, 0)}</button>
+        <button className="btn secondary" data-shortcut="a" aria-keyshortcuts="A" title="קיצור: A" onClick={() => setMarks(Object.fromEntries(ret.items.map(item => [item.key, true])))}>סימון הכל כהתקבל</button>
+        <button className="btn primary" data-shortcut="enter" aria-keyshortcuts="Enter" onClick={confirm}>סיום קליטה</button>
       </>}>
       <Items items={ret.items} render={item => (
         <ItemRow key={item.key} item={item}
@@ -301,7 +532,7 @@ function Intake({ ret, act, today }) {
   );
 }
 
-function Inspection({ ret, act }) {
+function Inspection({ ret, act, ask, back }) {
   const got = ret.items.filter(item => item.received);
   const [checks, setChecks] = useState(() => Object.fromEntries(got.map(item => [item.key, item.check ?? null])));
   const [error, setError] = useState('');
@@ -317,16 +548,26 @@ function Inspection({ ret, act }) {
       return;
     }
     const items = ret.items.map(item => checks[item.key] ? { ...item, check: checks[item.key] } : item);
-    const failed = got.filter(item => !checks[item.key].ok).length;
-    act({ step: 3, items, delay: null }, failed ? `הבדיקה הושלמה · ${failed === 1 ? 'פריט אחד לא אושר' : `${failed} פריטים לא אושרו`}` : 'הבדיקה הושלמה · כל הפריטים תקינים',
-      failed ? 'inspectedIssue' : 'inspected');
+    const failedItems = got.filter(item => !checks[item.key].ok);
+    const failed = failedItems.length;
+    ask({
+      title: 'לשמור את תוצאות הבדיקה?',
+      body: <>
+        <p>תקינים: {got.length - failed} מתוך {count(got.length)}.</p>
+        {failed > 0 && <ul className="warn-text">{failedItems.map(item => <li key={item.key}>{item.name}: {ISSUES.find(issue => issue.id === checks[item.key].issue)?.label}</li>)}</ul>}
+        <p className="muted">הבקשה תעבור לבדיקה לפני הזיכוי. עד ביצוע הזיכוי אפשר לחזור ולתקן.</p>
+      </>,
+      ok: 'שמירה ומעבר לזיכוי',
+      run: () => act({ step: 3, items, delay: null }, failed ? `הבדיקה הושלמה · ${failed === 1 ? 'פריט אחד לא אושר' : `${failed} פריטים לא אושרו`}` : 'הבדיקה הושלמה · כל הפריטים תקינים',
+        failed ? 'inspectedIssue' : 'inspected'),
+    });
   }
   return (
     <Stage title="בדיקת הפריטים" error={error}
       help="בודקים תוויות מקוריות, סימני שימוש או כביסה, פגמים, והתאמה לפריט ולמידה שבהזמנה. כשהסיבה היא פגם, אמתו שהפגם קיים."
       actions={<>
-        <button className="btn secondary" onClick={() => act({ step: 1 }, 'הקליטה נפתחה מחדש לתיקון')}>חזרה לקליטה</button>
-        <button className="btn primary" onClick={confirm}>שמירת תוצאות הבדיקה</button>
+        <button className="btn secondary" onClick={() => back(1)}>חזרה לקליטה</button>
+        <button className="btn primary" data-shortcut="enter" aria-keyshortcuts="Enter" onClick={confirm}>שמירת תוצאות הבדיקה</button>
       </>}>
       <Items items={ret.items} render={item => {
         if (!item.received) return <ItemRow key={item.key} item={item} note={<span className="warn-text">לא התקבל בקליטה · לא ייכלל בזיכוי</span>} />;
@@ -383,7 +624,7 @@ function Summary({ ret }) {
   </>;
 }
 
-function Review({ ret, act }) {
+function Review({ ret, act, back }) {
   const [ask, setAsk] = useState(false);
   const rows = settle(ret);
   const total = sumNet(rows);
@@ -399,8 +640,8 @@ function Review({ ret, act }) {
     <Stage title="בדיקה לפני ביצוע הזיכוי"
       help="בדקו שהלקוח, ההזמנות והכרטיסים נכונים. אי אפשר לבטל זיכוי אחרי ביצוע, אפשר רק לפתוח תיקון מקושר."
       actions={<>
-        <button className="btn secondary" onClick={() => act({ step: 2 }, 'הבקשה הוחזרה לבדיקה לפני הזיכוי')}>חזרה לבדיקה</button>
-        <button className="btn primary" onClick={() => setAsk(true)}>{rows.length ? `ביצוע זיכוי ${ils(total)}` : 'סגירת הטיפול'}</button>
+        <button className="btn secondary" onClick={() => back(2)}>חזרה לבדיקה</button>
+        <button className="btn primary" data-shortcut="enter" aria-keyshortcuts="Enter" onClick={() => setAsk(true)}>{rows.length ? `ביצוע זיכוי ${ils(total)}` : 'סגירת הטיפול'}</button>
       </>}>
       <div className="review-box">
         <dl className="review-who">
@@ -420,7 +661,7 @@ function Review({ ret, act }) {
         </> : <p>אין זיכוי כספי. הלקוח יראה שהטיפול בבקשה הסתיים.</p>}
         <div className="stage-actions">
           <button className="btn secondary" onClick={() => setAsk(false)}>חזרה לסיכום</button>
-          <button className="btn primary" onClick={approve}>{rows.length ? 'אישור וביצוע הזיכוי' : 'אישור סגירה'}</button>
+          <button className="btn primary" data-autofocus onClick={approve}>{rows.length ? 'אישור וביצוע הזיכוי' : 'אישור סגירה'}</button>
         </div>
       </Sheet>}
     </Stage>
@@ -491,7 +732,7 @@ function Correction({ ret, act }) {
           </select>
         </label>
         <label className="field">סכום להשלמה (עד {ils(room)})
-          <input type="number" dir="ltr" inputMode="decimal" min="0.01" step="0.01" max={room} value={amount}
+          <input type="number" dir="ltr" inputMode="decimal" min="0" step="1" max={room} value={amount}
             aria-invalid={!!error && !(value > 0 && value <= room)} onChange={e => { setAmount(e.target.value); setError(''); }} />
         </label>
         <label className="field">סיבה
@@ -513,49 +754,51 @@ function Correction({ ret, act }) {
         <p className="muted">הלקוח יראה באפליקציה: ״זיכוי משלים {ils(value)}״.</p>
         <div className="stage-actions">
           <button className="btn secondary" onClick={() => setAsk(false)}>חזרה</button>
-          <button className="btn primary" onClick={confirm}>אישור הזיכוי המשלים</button>
+          <button className="btn primary" data-autofocus onClick={confirm}>אישור הזיכוי המשלים</button>
         </div>
       </Sheet>}
   </>;
 }
 
-function DelayControl({ ret, act, today }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState(DELAY_REASONS[0]);
-  const [days, setDays] = useState(1);
-  if (ret.step === 0 || ret.step === 4) return null;
-  if (ret.delay) return (
-    <div className="notice delay-box" role="status">
-      <div><strong>מסומנת כמתעכבת: {ret.delay.reason}</strong>
-        <span className="block">הלקוח רואה באפליקציה צפי מעודכן עד {dateHe(ret.delay.until)}.</span></div>
-      <button className="btn secondary" onClick={() => act(r => r.delay && { delay: null }, 'הבקשה חזרה לטיפול רגיל', 'resumed')}>חזרה לטיפול רגיל</button>
-    </div>
-  );
-  function save(event) {
-    event.preventDefault();
-    const until = addBusinessDays(today, days);
-    act(r => !r.delay && { delay: { reason, until }, eta: r.eta && until > r.eta ? until : r.eta }, `סומן עיכוב: ${reason} · צפי ${dateHe(until)}`, 'delayed');
-    setOpen(false);
-  }
+function DelayStatus({ ret }) {
   return <>
     {isOverdue(ret) && <div className="notice overdue-box" role="alert">
       <strong>נקלטה לפני {Math.floor((Date.now() - ret.receivedAt) / 3_600_000)} שעות ועדיין לא נבדקה</strong>
-      <span>בדקו אותה עכשיו, או סמנו עיכוב כדי שהלקוח יקבל צפי מעודכן.</span>
+      <span>בדקו אותה עכשיו, או סמנו עיכוב בכותרת הבקשה כדי שהלקוח יקבל צפי מעודכן.</span>
     </div>}
-    {open ? <form className="delay-form" onSubmit={save}>
-      <label className="field">סיבת העיכוב
-        <select value={reason} onChange={e => setReason(e.target.value)}>{DELAY_REASONS.map(r => <option key={r}>{r}</option>)}</select>
-      </label>
-      <label className="field">צפי מעודכן
-        <select value={days} onChange={e => setDays(Number(e.target.value))}>
-          {[1, 2, 3].map(d => <option key={d} value={d}>{dateHe(addBusinessDays(today, d))} ({d === 1 ? 'יום עסקים אחד' : `${d} ימי עסקים`})</option>)}
-        </select>
-      </label>
-      <p className="muted">הלקוח יראה: ״הטיפול מתעכב · {reason}״</p>
-      <div className="stage-actions">
-        <button type="button" className="btn secondary" onClick={() => setOpen(false)}>ביטול</button>
-        <button className="btn primary">שמירה ועדכון הלקוח</button>
-      </div>
-    </form> : <button className="btn secondary delay-btn" onClick={() => setOpen(true)}>סימון עיכוב ועדכון צפי ללקוח</button>}
+    {ret.delay && ret.step < 4 && <div className="notice delay-box" role="status">
+      <strong>מסומנת כמתעכבת: {ret.delay.reason}</strong>
+      <span>הלקוח רואה באפליקציה צפי מעודכן עד {dateHe(ret.delay.until)}.</span>
+    </div>}
   </>;
+}
+
+function DelaySheet({ ret, act, today, onClose }) {
+  const [reason, setReason] = useState(DELAY_REASONS[0]);
+  const [days, setDays] = useState(1);
+  function save(event) {
+    event.preventDefault();
+    const until = addBusinessDays(today, days);
+    onClose();
+    act(r => !r.delay && { delay: { reason, until }, eta: r.eta && until > r.eta ? until : r.eta }, `סומן עיכוב: ${reason} · צפי ${dateHe(until)}`, 'delayed');
+  }
+  return (
+    <Sheet className="desk" title={`סימון עיכוב · ${ret.id}`} onClose={onClose}>
+      <form className="delay-form" onSubmit={save}>
+        <label className="field">סיבת העיכוב
+          <select value={reason} onChange={e => setReason(e.target.value)}>{DELAY_REASONS.map(r => <option key={r}>{r}</option>)}</select>
+        </label>
+        <label className="field">צפי מעודכן
+          <select value={days} onChange={e => setDays(Number(e.target.value))}>
+            {[1, 2, 3].map(d => <option key={d} value={d}>{dateHe(addBusinessDays(today, d))} ({d === 1 ? 'יום עסקים אחד' : `${d} ימי עסקים`})</option>)}
+          </select>
+        </label>
+        <p className="muted">הלקוח יקבל הודעה ויראה: ״הטיפול מתעכב · {reason}״</p>
+        <div className="stage-actions">
+          <button type="button" className="btn secondary" onClick={onClose}>ביטול</button>
+          <button className="btn primary">שמירה ועדכון הלקוח</button>
+        </div>
+      </form>
+    </Sheet>
+  );
 }

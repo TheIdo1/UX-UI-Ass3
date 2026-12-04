@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ORDERS, POLICY, REASONS } from './data.js';
-import { ReturnBarcode } from './returnBarcode.jsx';
 import { blockReason, deadline, exchangeOptions, itemKey, quote, validPickup } from './rules.js';
 import { Header, Icon, Img, PickupPicker, Sheet, dateHe, ils } from './ui.jsx';
 
@@ -96,13 +95,20 @@ export function SelectItems({ nav, draft, setDraft, returns, today, firstOrder, 
   );
 }
 
+const complete = item => !!item.reason && (item.outcome === 'refund' || (item.outcome === 'exchange' && !!item.size));
+
 export function ReturnDetails({ nav, draft, setDraft, today, issue }) {
   const items = selectedItems(draft);
   const q = quote(items, draft, today);
   const [open, setOpen] = useState(() => items.find(item => !item.reason)?.key ?? items[0]?.key);
   const [applied, setApplied] = useState('');
+  // When an item becomes complete, fold it and open the next item that still needs a reason or a choice.
   function save(key, patch) {
     setDraft(current => ({ ...current, details: { ...current.details, [key]: { ...current.details[key], ...patch } } }));
+    const index = items.findIndex(item => item.key === key);
+    if (complete(items[index]) || !complete({ ...items[index], ...patch })) return;
+    const rest = [...items.slice(index + 1), ...items.slice(0, index)];
+    setOpen(rest.find(item => !complete(item))?.key ?? null);
   }
   function applyReason(reason, compatible) {
     setDraft(current => ({
@@ -312,8 +318,7 @@ export function ReturnReview({ nav, draft, today, confirm }) {
             {q.pickup && <p className="muted">{dateHe(q.pickup.day)} · <bdi>{q.pickup.window}</bdi></p>}
             {q.method === 'store' && <>
               <p className="muted">{POLICY.store.name} · {POLICY.store.address}</p>
-              <ReturnBarcode value={draft.id} />
-              <p className="muted center">אפשר לסרוק בקופה לאחר אישור הבקשה.</p>
+              <p className="muted">ברקוד למסירה בקופה ייווצר אחרי אישור הבקשה, ויופיע במסך המעקב.</p>
             </>}
           </section>}
           <ReturnedItems items={items} />
