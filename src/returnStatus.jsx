@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { POLICY } from './data.js';
+import { ISSUES, POLICY } from './data.js';
 import { ReturnBarcode } from './returnBarcode.jsx';
-import { canCancel, canChangePickup, groupItems } from './rules.js';
+import { canCancel, canChangePickup, correctionTotal, groupItems } from './rules.js';
 import { Refunds } from './returnFlow.jsx';
-import { Header, Icon, Img, PickupPicker, Sheet, dateHe, ils } from './ui.jsx';
+import { Header, Icon, Img, PickupPicker, Sheet, count, dateHe, ils } from './ui.jsx';
 
-const stages = ret => [
+export const stages = ret => [
   'אושרה',
   ret.method === 'courier' ? 'נאספה' : 'נמסרה בחנות',
   'התקבלה', 'נבדקה', 'הטיפול הסתיים',
@@ -66,10 +66,40 @@ function CarrierDetails({ ret, changePickup, today }) {
   );
 }
 
+// Customer wording for what the returns center recorded on each item.
 function itemStatus(item, ret) {
-  if (item.outcome === 'refund') return ret.refunded ? 'הזיכוי אושר' : 'הזיכוי ממתין לטיפול';
-  if (ret.step > 0) return 'המידה החלופית נמסרה';
-  return ret.method === 'store' ? 'המידה החלופית שמורה בחנות' : 'המידה החלופית תימסר באיסוף';
+  if (item.received === false) return { bad: true, text: 'הפריט לא התקבל במרכז ההחזרות', next: 'אם מסרת אותו, פנו לשירות הלקוחות עם מספר ההחזרה.' };
+  if (item.check?.ok === false) {
+    const issue = ISSUES.find(entry => entry.id === item.check.issue)?.customer;
+    return item.outcome === 'exchange'
+      ? { bad: true, text: `נמצאה בעיה בבדיקה: ${issue}`, next: 'נציג ייצור איתך קשר תוך יום עסקים.' }
+      : { bad: true, text: `לא אושר לזיכוי: ${issue}`, next: 'הפריט יישלח אליך בחזרה ללא עלות.' };
+  }
+  if (item.outcome === 'refund') {
+    if (ret.refunded) return { text: 'הזיכוי אושר' };
+    return { text: item.check?.ok ? 'הפריט נבדק ואושר · הזיכוי בטיפול' : 'הזיכוי ממתין לטיפול' };
+  }
+  if (ret.step > 0) return { text: 'המידה החלופית נמסרה' };
+  return { text: ret.method === 'store' ? 'המידה החלופית שמורה בחנות' : 'המידה החלופית תימסר באיסוף' };
+}
+
+const ItemStatus = ({ text, bad, next }) => <>
+  <span className={bad ? 'item-problem' : 'ok'}>{text}</span>
+  {next && <span className="muted">{next}</span>}
+</>;
+
+function Corrections({ ret }) {
+  if (!ret.corrections?.length) return null;
+  return (
+    <section className="card money">
+      <h2>תיקון לזיכוי</h2>
+      {ret.corrections.map(c => <div className="money-order" key={c.id}>
+        <strong>זיכוי משלים {ils(c.amount)}</strong>
+        <span className="muted">הזמנה <bdi>{c.orderId}</bdi> · כרטיס שמסתיים ב־<bdi>{c.card}</bdi> · {c.reason}</span>
+      </div>)}
+      <p className="money-order"><strong>סה״כ זוכה: {ils(ret.refund + correctionTotal(ret))}</strong></p>
+    </section>
+  );
 }
 
 function Timeline({ ret }) {
@@ -99,7 +129,7 @@ export function Status({ nav, ret, changePickup, cancel, fresh, today }) {
           <span>אין צורך למסור את הפריטים.</span>
           {ret.dueNow > 0 && <span>חיוב השליח המדומה בוטל.</span>}
         </div> : <>
-          {ret.delay ? <div className="notice" role="status"><strong>הטיפול מתעכב</strong><span>צפי לעדכון עד {dateHe(ret.delay)}</span></div>
+          {ret.delay ? <div className="notice" role="status"><strong>הטיפול מתעכב</strong><span>{ret.delay.reason}</span><span>צפי מעודכן עד {dateHe(ret.delay.until)}</span></div>
             : fresh && ret.step === 0 && <div className="success" role="status"><Icon name="check" />בקשת ההחזרה אושרה</div>}
           <Timeline ret={ret} />
           {ret.refunds.length > 0 && !ret.refunded && !ret.delay && <p className="eta">
@@ -117,13 +147,14 @@ export function Status({ nav, ret, changePickup, cancel, fresh, today }) {
               <span className="item-text">
                 <strong>{item.name}</strong>
                 <span className="muted">{item.outcome === 'exchange' ? `החלפה למידה ${item.size}` : 'זיכוי כספי'}</span>
-                {!ret.cancelled && <span className="ok">{itemStatus(item, ret)}</span>}
+                {!ret.cancelled && <ItemStatus {...itemStatus(item, ret)} />}
               </span>
             </div>)}
           </section>
         ))}
         {!ret.cancelled && <>
           <Refunds rows={ret.refunds} final={ret.refunded} />
+          <Corrections ret={ret} />
           {ret.dueNow > 0 && <p className="card">תשלום שבוצע עבור השליח <strong>{ils(ret.dueNow)}</strong></p>}
         </>}
         <CancelReturn ret={ret} cancel={cancel} />
@@ -176,12 +207,12 @@ export function Returns({ nav, returns, startReturn, cancel }) {
           <article key={ret.id} className="card order">
             <button className="linkcard return-link" onClick={() => nav.go('status', { id: ret.id })}>
               <div className="order-head">
-                <div><strong>החזרה <bdi>{ret.id}</bdi></strong><span className="muted">נפתחה {dateHe(ret.created)} · {ret.items.length} פריטים</span></div>
+                <div><strong>החזרה <bdi>{ret.id}</bdi></strong><span className="muted">נפתחה {dateHe(ret.created)} · {count(ret.items.length)}</span></div>
                 <span className={ret.cancelled ? 'chip cancelled' : 'chip'}>{statusLabel(ret)}</span>
                 <Icon name="next" size={20} />
               </div>
               <div className="thumbs">{ret.items.map(item => <Img key={item.key} src={item.img} alt={item.name} className="thumb" />)}</div>
-              {!ret.cancelled && <span className="muted">{ret.refunds.length > 0 ? `זיכוי ${ils(ret.refund)}` : 'החלפת מידה'}</span>}
+              {!ret.cancelled && <span className="muted">{ret.refunds.length > 0 ? `זיכוי ${ils(ret.refund + correctionTotal(ret))}` : 'החלפת מידה'}</span>}
             </button>
             <CancelReturn ret={ret} cancel={cancel} />
           </article>

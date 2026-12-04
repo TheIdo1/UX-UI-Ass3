@@ -53,7 +53,7 @@ export function groupItems(items) {
   return [...groups];
 }
 
-function refundBreakdown(items, cost) {
+export function refundBreakdown(items, cost) {
   const totals = groupItems(items.filter(i => i.outcome !== 'exchange')).map(([orderId, lines]) => ({
     orderId, card: lines[0].card,
     gross: lines.reduce((sum, i) => sum + Math.round(i.price * 100), 0),
@@ -71,8 +71,24 @@ function refundBreakdown(items, cost) {
   });
 }
 
+export const isStoreFault = items => items.some(i => reasonOf(i)?.fault === 'store');
+export const reasonLabel = item => reasonOf(item)?.label ?? '';
+
+// Returns center: an item counts toward the refund unless it was marked missing or failed inspection.
+export const isApproved = item => item.received !== false && item.check?.ok !== false;
+// ponytail: the courier fee stays deducted even if every refundable item is excluded; a manager decides that case.
+export const settle = ret => refundBreakdown(ret.items.filter(isApproved), ret.cost);
+export const canRefund = ret => !ret.cancelled && ret.step === 3 && !ret.refunded;
+export const OVERDUE_MS = 24 * 3_600_000; // Flow 4: measured from intake
+export const isOverdue = (ret, now = Date.now()) => !ret.cancelled && !ret.delay && ret.step === 2 && now - ret.receivedAt >= OVERDUE_MS;
+export const correctionTotal = (ret, orderId) => (ret.corrections ?? [])
+  .filter(c => !orderId || c.orderId === orderId)
+  .reduce((sum, c) => sum + Math.round(c.amount * 100), 0) / 100;
+// Most a correction may add to one order: what the items cost minus what was already refunded.
+export const correctionRoom = (ret, row) => (Math.round(row.gross * 100) - Math.round(row.net * 100) - Math.round(correctionTotal(ret, row.orderId) * 100)) / 100;
+
 export function quote(items, choice, today) {
-  const storeFault = items.some(i => reasonOf(i)?.fault === 'store');
+  const storeFault = isStoreFault(items);
   const methods = {
     courier: { cost: storeFault ? 0 : POLICY.courierFee },
     store: { cost: 0 },

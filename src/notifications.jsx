@@ -10,10 +10,15 @@ const UPDATE_TEXT = {
   collected: 'נאספה על ידי השליח.',
   droppedOff: 'נמסרה בחנות.',
   received: 'נקלטה במרכז ההחזרות וממתינה לבדיקה.',
+  receivedPartial: 'נקלטה במרכז ההחזרות. חלק מהפריטים לא התקבלו.',
   inspected: 'נבדקה.',
+  inspectedIssue: 'נבדקה. יש פריט שלא אושר, הפרטים בבקשה.',
   refunded: 'הושלמה והזיכוי אושר.',
   exchanged: 'הושלמה.',
+  closed: 'הושלמה.',
   delayed: 'מתעכבת.',
+  resumed: 'חזרה לטיפול רגיל.',
+  corrected: 'עודכנה: נוסף זיכוי משלים.',
 };
 
 export function Notifications({ notifications, onRead, onReadAll, onOpenReturn }) {

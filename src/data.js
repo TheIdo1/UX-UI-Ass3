@@ -92,6 +92,17 @@ export const ORDERS = [
   },
 ];
 
+// Returns-center vocabulary. `customer` is the wording the customer sees on the phone.
+export const ISSUES = [
+  { id: 'used', label: 'נעשה שימוש בפריט', customer: 'בבדיקה נמצאו סימני שימוש בפריט' },
+  { id: 'tags', label: 'חסרות תוויות או אריזה', customer: 'הפריט הגיע ללא התוויות או האריזה המקורית' },
+  { id: 'defect', label: 'פגם שלא דווח בבקשה', customer: 'בבדיקה נמצא פגם שלא דווח בבקשה' },
+  { id: 'mismatch', label: 'פריט לא תואם להזמנה', customer: 'הפריט שהתקבל אינו הפריט שהוזמן' },
+];
+export const DELAY_REASONS = ['עומס בקליטה במרכז ההחזרות', 'נדרשת בדיקה נוספת של פריט', 'ממתין לאישור מנהל משמרת'];
+export const CORRECTION_REASONS = ['נוכו דמי שליח בטעות', 'סכום פריט חושב בטעות', 'פיצוי שאושר על ידי מנהל'];
+export const STATION = { name: 'עמדת קליטה 2', worker: 'אורי בן דוד' };
+
 export const HOME_PRODUCTS = [
   { name: 'חולצת פשתן', price: 129, img: IMG.home1 },
   { name: 'מכנסי ברמודה', price: 149, img: IMG.home2 },

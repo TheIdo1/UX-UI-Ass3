@@ -3,6 +3,8 @@ import { PICKUP_WINDOWS } from './data.js';
 import { addDays, pickupDays } from './rules.js';
 
 export const ils = n => `${n} ₪`;
+export const count = n => n === 1 ? 'פריט אחד' : `${n} פריטים`;
+export const timeHe = d => d.toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const dateHe = d => d.toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric' });
 export const asset = p => import.meta.env.BASE_URL + p;
 
@@ -67,7 +69,7 @@ export function Header({ title, onBack, onHome, crumbs, at = crumbs?.length - 1,
 
 export const Img = ({ src, alt = '', className = '' }) => <img className={`img ${className}`} src={asset(src)} alt={alt} />;
 
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, children, className = '' }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -76,7 +78,7 @@ export function Sheet({ title, onClose, children }) {
   }, []);
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="sheet-title"
+    <dialog ref={dialog} className={`sheet ${className}`} aria-labelledby="sheet-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={event => {
         if (event.currentTarget !== event.target) return;

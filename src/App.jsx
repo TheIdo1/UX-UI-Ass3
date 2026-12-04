@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { currentDay, ORDERS } from './data.js';
+import { currentDay, CUSTOMER, ORDERS } from './data.js';
+import { SEED_RETURNS } from './seed.js';
 import { blockReason, canChangePickup, exchangeOptions, itemKey, quote, validPickup } from './rules.js';
 import { Home, Menu, Profile } from './screens.jsx';
 import { Orders, ReturnDelivery, ReturnDetails, ReturnReview, SelectItems, selectedItems } from './returnFlow.jsx';
@@ -15,7 +16,7 @@ const modeFromHash = () => window.location.hash.slice(1);
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
   const [draft, setDraft] = useState(EMPTY);
-  const [{ returns, notifications }, dispatch] = useReducer(returnReducer, undefined, () => createReturnState(Date.now()));
+  const [{ returns, notifications }, dispatch] = useReducer(returnReducer, undefined, () => createReturnState(Date.now(), SEED_RETURNS));
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState('');
   const [issue, setIssue] = useState('');
@@ -132,15 +133,18 @@ export default function App() {
     confirming.current = true;
     const { id } = draft;
     const { method, pickup, cost, refund, refunds, eta, dueNow } = q;
-    dispatch({ type: 'create', request: { id, items, method, pickup, cost, refund, refunds, eta, dueNow, created: date, step: 0 } });
+    dispatch({ type: 'create', request: {
+      id, customer: CUSTOMER, items, method, pickup, cost, refund, refunds, eta, dueNow, created: new Date(), step: 0,
+      log: [{ at: new Date(), text: 'הבקשה נפתחה באפליקציה' }],
+    } });
     setDraft(EMPTY);
     setStack([{ name: 'home' }, { name: 'profile' }, { name: 'returns' }, { name: 'status', id, fresh: true }]);
   }
-  const cancel = id => dispatch({ type: 'cancel', id });
-  function updateFromWorker(type, id, expectedStep) {
-    const createdAt = Date.now();
-    dispatch({ type, id, expectedStep, createdAt, today: currentDay(new Date(createdAt)) });
-  }
+  const cancel = id => dispatch({ type: 'cancel', id, createdAt: Date.now() });
+  // `expectedStep` is the step the worker saw; a stale double click is ignored in the reducer.
+  const updateFromWorker = (id, expectedStep, patch, text, event) =>
+    dispatch({ type: 'worker', id, expectedStep, patch, text, event, createdAt: Date.now() });
+  const mine = returns.filter(ret => ret.customer === CUSTOMER);
   function changePickup(id, pickup) {
     const date = currentDay();
     setToday(date);
@@ -151,7 +155,7 @@ export default function App() {
     }
     dispatch({ type: 'reschedule', id, pickup, today: date });
   }
-  const props = { nav, today, draft, setDraft, issue, startReturn, returns, cancel, notYet: () => notify('לא חלק מאב־הטיפוס') };
+  const props = { nav, today, draft, setDraft, issue, startReturn, returns: mine, cancel, notYet: () => notify('לא חלק מאב־הטיפוס') };
   let screen;
   switch (top.name) {
     case 'profile': screen = <Profile {...props} />; break;
@@ -193,7 +197,7 @@ export default function App() {
           </Sheet>}
           <Toast text={toast} />
         </div>
-        {(mode === 'worker' || mode === 'both') && <WorkerDemo returns={returns} onAction={updateFromWorker} />}
+        {(mode === 'worker' || mode === 'both') && <WorkerDemo returns={returns} onAction={updateFromWorker} today={today} />}
       </div>
     </main>
   );
