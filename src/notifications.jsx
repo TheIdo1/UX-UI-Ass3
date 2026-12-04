@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { stages } from './returnStatus.jsx';
 import { dateHe, Icon } from './ui.jsx';
 
 const notificationDate = new Intl.DateTimeFormat('he-IL', {
@@ -84,6 +85,8 @@ export function Notifications({ notifications, onRead, onReadAll, onOpenReturn }
             const date = <time dateTime={new Date(notification.createdAt).toISOString()}>
               {notificationDate.format(notification.createdAt)}
             </time>;
+            const rolledBack = notification.event === 'rolledBack';
+            const message = rolledBack ? `חזרה לשלב ״${stages(notification)[notification.step]}״.` : UPDATE_TEXT[notification.event];
             return (
               <li key={notification.id}>
                 {notification.type === 'store' ? (
@@ -96,7 +99,10 @@ export function Notifications({ notifications, onRead, onReadAll, onOpenReturn }
                     onClick={() => openRequest(notification)}>
                     <Icon name="return" size={20} />
                     <span>
-                      <b>{notification.event === 'exchanged' ? 'ההחלפה' : 'החזרה'} <bdi>{notification.returnId}</bdi> {UPDATE_TEXT[notification.event]}</b>
+                      <b>{notification.event === 'exchanged' ? 'ההחלפה' : 'החזרה'} <bdi>{notification.returnId}</bdi> {message}</b>
+                      {rolledBack && notification.step === 0 && <span>
+                        {notification.method === 'courier' ? 'ממתינה לאיסוף על ידי שליח.' : 'ממתינה למסירה בחנות.'}
+                      </span>}
                       {notification.expectedUpdate && <span>צפי לעדכון עד {dateHe(notification.expectedUpdate)}.</span>}
                       {date}
                     </span>

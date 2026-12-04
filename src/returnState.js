@@ -26,21 +26,24 @@ const withLog = (ret, text, at) => text ? [...(ret.log ?? []), { at: new Date(at
 
 // A worker action carries the step the worker saw (`expectedStep`), so a stale or double click is ignored.
 // `patch` may be a function of the current record; a falsy result skips the action (e.g. canRefund).
-// `event` notifies the customer. Only the signed-in customer's returns reach her phone.
+// A return to an earlier stage is always an update. Only the signed-in customer receives notifications.
 function applyWorkerAction(state, ret, action) {
   if (ret.cancelled || ret.step !== action.expectedStep) return state;
   const patch = typeof action.patch === 'function' ? action.patch(ret) : action.patch;
   if (!patch) return state;
   const updated = { ...ret, ...patch, log: withLog(ret, action.text, action.createdAt) };
-  const notify = action.event && ret.customer === CUSTOMER;
+  const rolledBack = updated.step < ret.step;
+  const event = rolledBack ? 'rolledBack' : action.event;
+  const notify = event && ret.customer === CUSTOMER;
   return {
     returns: updateReturn(state.returns, updated),
     notifications: notify ? [{
-      id: `${ret.id}-${action.event}-${state.notifications.length}`,
+      id: `${ret.id}-${event}-${state.notifications.length}`,
       type: 'return',
       returnId: ret.id,
-      event: action.event,
-      expectedUpdate: action.event === 'delayed' ? updated.delay.until : null,
+      event,
+      ...(rolledBack && { step: updated.step, method: updated.method }),
+      expectedUpdate: event === 'delayed' ? updated.delay.until : null,
       createdAt: action.createdAt,
       read: false,
     }, ...state.notifications] : state.notifications,

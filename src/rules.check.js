@@ -148,4 +148,27 @@ assert.equal(state.returns[0].cancelled, true);
 assert.equal(state.returns[0].log.length, 1);
 assert.equal(returnReducer(state, worker('R-5103', 0, { step: 1 }, 'droppedOff')), state, 'a cancelled return cannot be processed');
 
+let rollbackState = createReturnState(createdAt, [courierReturn, storeReturn, otherCustomer]);
+rollbackState = returnReducer(rollbackState, collect);
+rollbackState = returnReducer(rollbackState, { type: 'readAll' });
+const reopenPickup = worker(courierReturn.id, 1, { step: 0 });
+rollbackState = returnReducer(rollbackState, reopenPickup);
+const pickupUpdate = rollbackState.notifications[0];
+assert.deepEqual(
+  [pickupUpdate.event, pickupUpdate.returnId, pickupUpdate.step, pickupUpdate.method, pickupUpdate.read],
+  ['rolledBack', courierReturn.id, 0, 'courier', false],
+);
+assert.equal(rollbackState.returns[0].step, 0);
+assert.equal(returnReducer(rollbackState, reopenPickup), rollbackState, 'a duplicate rollback should not notify again');
+
+rollbackState = returnReducer(rollbackState, collect);
+assert.equal(pickupUpdate.step, 0, 'a notification should reflect the stage at the time of the action');
+rollbackState = returnReducer(rollbackState, worker(courierReturn.id, 1, { step: 2 }, 'received'));
+rollbackState = returnReducer(rollbackState, worker(courierReturn.id, 2, { step: 1 }));
+assert.equal(rollbackState.notifications[0].step, 1);
+const notificationCount = rollbackState.notifications.length;
+rollbackState = returnReducer(rollbackState, worker(otherCustomer.id, 1, { step: 0 }));
+assert.equal(rollbackState.returns.at(-1).step, 0);
+assert.equal(rollbackState.notifications.length, notificationCount, 'another customer’s rollback should stay private');
+
 console.log('rules: all checks passed');
