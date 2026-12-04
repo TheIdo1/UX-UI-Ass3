@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { currentDay, ORDERS, PICKUP_WINDOWS, POLICY } from './data.js';
 import { addBusinessDays, addDays, blockReason, canCancel, canChangePickup, deadline, pickupDays, quote } from './rules.js';
 
+import { createReturnState, returnReducer } from './returnState.js';
+
 const today = new Date(2026, 10, 25);
 const [recent, second] = ORDERS.map(order => ({ ...order, delivered: addDays(today, -3) }));
 const item = (order, id, reason, input = {}) => ({
@@ -71,4 +73,55 @@ assert.equal(blockReason(dress, recent, today, [cancelled]), null);
 assert(pickupDays(today).every(day => day > today && day.getDay() !== 6));
 assert.equal(pickupDays(today).length, 12);
 assert.equal(addBusinessDays(pickup.day, 1).getDay(), 0);
+const createdAt = today.getTime();
+const storeReturn = { id: 'R-5102', step: 0, method: 'store', refunds: [{ net: 239 }] };
+const courierReturn = { ...request, refunds: [] };
+const workerAction = (type, id, expectedStep) => ({ type, id, expectedStep, today, createdAt });
+let state = createReturnState(createdAt);
+assert.equal(state.notifications.length, 1);
+assert.equal(state.notifications[0].read, true);
+state = returnReducer(state, { type: 'create', request: storeReturn });
+state = returnReducer(state, { type: 'create', request: courierReturn });
+const newSlot = { ...pickup, day: addDays(today, 2) };
+state = returnReducer(state, { type: 'reschedule', id: courierReturn.id, pickup: newSlot, today });
+assert.equal(state.returns[0].pickup, newSlot);
+assert.equal(state.notifications.length, 1);
+assert.equal(returnReducer(state, workerAction('delay', courierReturn.id, 0)), state);
+
+const collect = workerAction('advance', courierReturn.id, 0);
+state = returnReducer(state, collect);
+assert.equal(state.notifications[0].event, 'collected');
+assert.equal(returnReducer(state, collect), state);
+
+state = returnReducer(state, workerAction('advance', storeReturn.id, 0));
+assert.equal(state.notifications[0].event, 'droppedOff');
+const delay = workerAction('delay', storeReturn.id, 1);
+state = returnReducer(state, delay);
+assert.equal(state.notifications[0].event, 'delayed');
+assert.equal(state.notifications[0].expectedUpdate, state.returns[1].delay);
+assert.equal(returnReducer(state, delay), state);
+
+for (const step of [1, 2, 3]) {
+  state = returnReducer(state, workerAction('advance', storeReturn.id, step));
+  state = returnReducer(state, workerAction('advance', courierReturn.id, step));
+}
+assert.deepEqual(state.notifications.map(notification => notification.event),
+  ['exchanged', 'refunded', 'inspected', 'inspected', 'received', 'received', 'delayed', 'droppedOff', 'collected', undefined]);
+assert.equal(state.returns[0].refunded, false);
+assert.equal(state.returns[1].refunded, true);
+assert.equal(state.returns[1].delay, null);
+assert.equal(state.returns[1].eta.getTime(), addBusinessDays(today, POLICY.refundBusinessDays).getTime());
+assert.equal(returnReducer(state, workerAction('advance', storeReturn.id, 4)), state);
+assert.equal(returnReducer(state, delay), state);
+
+state = returnReducer(state, { type: 'read', id: state.notifications[0].id });
+assert.equal(state.notifications.filter(notification => !notification.read).length, 8);
+state = returnReducer(state, { type: 'readAll' });
+assert(state.notifications.every(notification => notification.read));
+state = returnReducer(state, { type: 'create', request: { ...storeReturn, id: 'R-5103' } });
+state = returnReducer(state, { type: 'cancel', id: 'R-5103' });
+assert.equal(state.returns[0].cancelled, true);
+assert.equal(state.notifications.length, 10);
+assert.equal(returnReducer(state, workerAction('advance', 'R-5103', 0)), state);
+
 console.log('rules: all checks passed');

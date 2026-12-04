@@ -9,6 +9,7 @@ export const asset = p => import.meta.env.BASE_URL + p;
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8m-8 11a2 2 0 0 0 4 0',
   bag: 'M6 8h12l-1 12H7L6 8Zm3 0a3 3 0 0 1 6 0',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
   back: 'M9 6l6 6-6 6',

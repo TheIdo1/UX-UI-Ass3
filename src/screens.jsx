@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { CUSTOMER, HOME_PRODUCTS, IMG } from './data.js';
+import { Notifications } from './notifications.jsx';
 import { Header, Icon, Img, Logo, ils } from './ui.jsx';
 
 // 1 · Home
-export function Home({ nav, notYet, openMenu }) {
+export function Home({ nav, notYet, openMenu, notifications, onRead, onReadAll, onOpenReturn }) {
   const [tab, setTab] = useState('נשים');
   return (
     <div className="screen">
@@ -12,6 +13,7 @@ export function Home({ nav, notYet, openMenu }) {
         <button className="icon-btn" onClick={notYet} aria-label="חיפוש"><Icon name="search" /></button>
         <Logo onClick={() => {}} />
         <button className="icon-btn" onClick={() => nav.go('profile')} aria-label="הפרופיל שלי"><Icon name="user" /></button>
+        <Notifications notifications={notifications} onRead={onRead} onReadAll={onReadAll} onOpenReturn={onOpenReturn} />
         <button className="icon-btn" onClick={notYet} aria-label="סל הקניות"><Icon name="bag" /></button>
       </header>
       <div className="strip">משלוח חינם בהזמנה מעל 249 ₪ · החזרה עד 14 יום</div>
