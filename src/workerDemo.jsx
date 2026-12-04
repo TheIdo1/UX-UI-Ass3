@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { CUSTOMER, POLICY } from './data.js';
-import { addBusinessDays } from './rules.js';
+import { CUSTOMER } from './data.js';
 import { Refunds } from './returnFlow.jsx';
 import { statusLabel } from './returnStatus.jsx';
 import { ils } from './ui.jsx';
 
 const handoff = { courier: 'אישור איסוף', store: 'אישור מסירה בחנות' };
 
-function WorkerCard({ ret, update, today }) {
+function WorkerCard({ ret, onAction }) {
   const [verified, setVerified] = useState(false);
-  const next = patch => update(ret.id, { delay: null, ...patch });
+  const advance = () => onAction('advance', ret.id, ret.step);
   if (ret.cancelled) return (
     <article className="worker-card">
       <h2>החזרה <bdi>{ret.id}</bdi></h2>
@@ -25,27 +24,25 @@ function WorkerCard({ ret, update, today }) {
           <li key={item.key}>{item.name} · <bdi>{item.orderId}</bdi> · {item.outcome === 'exchange' ? `החלפה למידה ${item.size}` : `זיכוי ${ils(item.price)}`}</li>
         ))}
       </ul>
-      {ret.step === 0 && <button className="btn primary" onClick={() => next({ step: 1 })}>{handoff[ret.method]}</button>}
-      {ret.step === 1 && <button className="btn primary" onClick={() => next({
-        step: 2, eta: ret.refunds.length ? addBusinessDays(today, POLICY.refundBusinessDays) : null,
-      })}>קליטת הפריטים</button>}
+      {ret.step === 0 && <button className="btn primary" onClick={advance}>{handoff[ret.method]}</button>}
+      {ret.step === 1 && <button className="btn primary" onClick={advance}>קליטת הפריטים</button>}
       {ret.step === 2 && <>
         <label className="radio"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />בדקתי את כל הפריטים שהתקבלו</label>
-        <button className="btn primary" disabled={!verified} onClick={() => next({ step: 3 })}>אישור בדיקה</button>
+        <button className="btn primary" disabled={!verified} onClick={advance}>אישור בדיקה</button>
       </>}
       {ret.step === 3 && <>
         <Refunds rows={ret.refunds} />
-        <button className="btn primary" onClick={() => next({ step: 4, refunded: !!ret.refunds.length })}>
+        <button className="btn primary" onClick={advance}>
           {ret.refunds.length ? 'אישור זיכוי' : 'סיום טיפול בהחלפה'}
         </button>
       </>}
-      {ret.step > 0 && ret.step < 4 && !ret.delay && <button className="btn secondary worker-delay" onClick={() => update(ret.id, { delay: addBusinessDays(today, 1) })}>סימון עיכוב ועדכון צפי</button>}
+      {ret.step > 0 && ret.step < 4 && !ret.delay && <button className="btn secondary worker-delay" onClick={() => onAction('delay', ret.id, ret.step)}>סימון עיכוב ועדכון צפי</button>}
       {ret.step === 4 && <Refunds rows={ret.refunds} final />}
     </article>
   );
 }
 
-export function WorkerDemo({ returns, update, today }) {
+export function WorkerDemo({ returns, onAction }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
   const [missing, setMissing] = useState(false);
@@ -78,7 +75,7 @@ export function WorkerDemo({ returns, update, today }) {
             <strong><bdi>{entry.id}</bdi></strong><span>{statusLabel(entry)}</span>
           </button>)}
         </aside>
-        {ret ? <WorkerCard key={ret.id} ret={ret} update={update} today={today} /> : <p className="worker-card muted">בחרו בקשה מהתור כדי לטפל בה.</p>}
+        {ret ? <WorkerCard key={ret.id} ret={ret} onAction={onAction} /> : <p className="worker-card muted">בחרו בקשה מהתור כדי לטפל בה.</p>}
       </div>
     </section>
   );

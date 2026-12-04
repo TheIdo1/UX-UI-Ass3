@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { currentDay, ORDERS, POLICY } from './data.js';
-import { addBusinessDays, blockReason, canCancel, canChangePickup, exchangeOptions, itemKey, quote, validPickup } from './rules.js';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { currentDay, ORDERS } from './data.js';
+import { blockReason, canChangePickup, exchangeOptions, itemKey, quote, validPickup } from './rules.js';
 import { Home, Menu, Profile } from './screens.jsx';
 import { Orders, ReturnDelivery, ReturnDetails, ReturnReview, SelectItems, selectedItems } from './returnFlow.jsx';
+import { createReturnState, returnReducer } from './returnState.js';
 import { Returns, Status } from './returnStatus.jsx';
 import { WorkerDemo } from './workerDemo.jsx';
 import { Sheet, Toast } from './ui.jsx';
@@ -14,7 +15,7 @@ const modeFromHash = () => window.location.hash.slice(1);
 export default function App() {
   const [stack, setStack] = useState([{ name: 'home' }]);
   const [draft, setDraft] = useState(EMPTY);
-  const [returns, setReturns] = useState([]);
+  const [{ returns, notifications }, dispatch] = useReducer(returnReducer, undefined, () => createReturnState(Date.now()));
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState('');
   const [issue, setIssue] = useState('');
@@ -131,14 +132,15 @@ export default function App() {
     confirming.current = true;
     const { id } = draft;
     const { method, pickup, cost, refund, refunds, eta, dueNow } = q;
-    setReturns(current => [{ id, items, method, pickup, cost, refund, refunds, eta, dueNow, created: date, step: 0 }, ...current]);
+    dispatch({ type: 'create', request: { id, items, method, pickup, cost, refund, refunds, eta, dueNow, created: date, step: 0 } });
     setDraft(EMPTY);
     setStack([{ name: 'home' }, { name: 'profile' }, { name: 'returns' }, { name: 'status', id, fresh: true }]);
   }
-  const update = (id, patch) => setReturns(current => current.map(ret =>
-    ret.id === id && !ret.cancelled ? { ...ret, ...patch } : ret));
-  const cancel = id => setReturns(current => current.map(ret =>
-    ret.id === id && canCancel(ret) ? { ...ret, cancelled: true, delay: null } : ret));
+  const cancel = id => dispatch({ type: 'cancel', id });
+  function updateFromWorker(type, id, expectedStep) {
+    const createdAt = Date.now();
+    dispatch({ type, id, expectedStep, createdAt, today: currentDay(new Date(createdAt)) });
+  }
   function changePickup(id, pickup) {
     const date = currentDay();
     setToday(date);
@@ -147,9 +149,7 @@ export default function App() {
       notify('לא ניתן לשנות למועד האיסוף שנבחר.');
       return;
     }
-    setReturns(current => current.map(entry => entry.id === id && canChangePickup(entry, date) ? {
-      ...entry, pickup, eta: entry.refunds.length ? addBusinessDays(pickup.day, POLICY.refundBusinessDays) : null,
-    } : entry));
+    dispatch({ type: 'reschedule', id, pickup, today: date });
   }
   const props = { nav, today, draft, setDraft, issue, startReturn, returns, cancel, notYet: () => notify('לא חלק מאב־הטיפוס') };
   let screen;
@@ -167,7 +167,13 @@ export default function App() {
       screen = <Status key={ret.id} {...props} ret={ret} changePickup={pickup => changePickup(ret.id, pickup)} fresh={top.fresh} />;
       break;
     }
-    default: screen = <Home {...props} openMenu={() => setMenu(true)} />;
+    default:
+      screen = <Home {...props}
+        openMenu={() => setMenu(true)}
+        notifications={notifications}
+        onRead={id => dispatch({ type: 'read', id })}
+        onReadAll={() => dispatch({ type: 'readAll' })}
+        onOpenReturn={id => nav.go('status', { id })} />;
   }
   return (
     <main className="demo" dir="rtl" lang="he">
@@ -187,7 +193,7 @@ export default function App() {
           </Sheet>}
           <Toast text={toast} />
         </div>
-        {(mode === 'worker' || mode === 'both') && <WorkerDemo returns={returns} update={update} today={today} />}
+        {(mode === 'worker' || mode === 'both') && <WorkerDemo returns={returns} onAction={updateFromWorker} />}
       </div>
     </main>
   );
