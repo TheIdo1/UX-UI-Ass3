@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ISSUES, POLICY } from './data.js';
+import { issueText, POLICY } from './data.js';
 import { ReturnBarcode } from './returnBarcode.jsx';
 import { canCancel, canChangePickup, correctionTotal, groupItems } from './rules.js';
 import { Refunds } from './returnFlow.jsx';
@@ -70,7 +70,7 @@ function CarrierDetails({ ret, changePickup, today }) {
 function itemStatus(item, ret) {
   if (item.received === false) return { bad: true, text: 'הפריט לא התקבל במרכז ההחזרות', next: 'אם מסרת אותו, פנו לשירות הלקוחות עם מספר ההחזרה.' };
   if (item.check?.ok === false) {
-    const issue = ISSUES.find(entry => entry.id === item.check.issue)?.customer;
+    const issue = issueText(item.check, 'customer');
     return item.outcome === 'exchange'
       ? { bad: true, text: `נמצאה בעיה בבדיקה: ${issue}`, next: 'נציג ייצור איתך קשר תוך יום עסקים.' }
       : { bad: true, text: `לא אושר לזיכוי: ${issue}`, next: 'הפריט יישלח אליך בחזרה ללא עלות.' };

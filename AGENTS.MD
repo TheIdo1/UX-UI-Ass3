@@ -1,142 +1,179 @@
-# DonkFashion · הקשר להמשך פרויקט ממשק משתמש
+# DonkFashion · Context for continuing the UI project
 
-אפשר להדביק את הקובץ בשיחה חדשה עם כלי AI. הוא מתעד את מטרת הפרויקט, הדרישות של משימה 3, ההחלטות שכבר ממומשות ואת סדר העדיפויות להמשך העבודה על מרכז ההחזרות. פרטים המסומנים כ״להמשך״ הם כיווני עבודה לבדיקה.
+This file can be pasted into a new conversation with an AI tool. It records the project's goal, the Assignment 3 requirements, the decisions already implemented, the heuristics and design ideas behind them, and what is still open. The interface itself is in Hebrew (RTL), so UI labels are quoted in Hebrew with an English gloss where it helps. Items marked "open" are directions to check, not commitments.
 
-## 1. מטרת הפרויקט והבסיס המחקרי
+## 1. Project goal and research base
 
-DonkFashion היא חנות אופנה פיקטיבית שמשמשת אב־טיפוס אינטראקטיבי להחזרת רכישה אונליין. יש שתי פרסונות מרכזיות. **הלקוחה בנייד** בוחרת פריטים, מחליטה בין זיכוי להחלפת מידה, בוחרת דרך מסירה ועוקבת אחר התוצאה. **עובד מרכז ההחזרות במחשב** מאתר את אותה בקשה, קולט ובודק את הפריטים ומאמת את הזיכוי. כל פעולה תפעולית משמעותית צריכה להשתקף ללקוחה בניסוח שמתאים לה.
+DonkFashion is a fictional fashion store used as an interactive prototype for returning an online purchase. There are two main personas. **The customer on her phone** picks items, chooses between a refund and a size exchange, chooses a handoff method and follows the result. **The returns-center worker at a desktop** finds the same request, receives and inspects the items and verifies the refund. Every meaningful operational action must show up for the customer, in wording that fits her.
 
-- **משימה 1 — מחקר ואמפתיה.** הלקוחה תיארה שלושה צרכים: להבין אם ההחזרה משתלמת מבחינת עלות, זמן ומאמץ, לבצע אותה עצמאית, ולדעת מה קורה בזמן ההמתנה. בעל החנות תיאר בדיקה כפולה למניעת זיכוי שגוי וקושי בתיקון לאחר ביצוע. עלה גם קושי לזהות דפוסים חוזרים בהחזרות. המחקר מבוסס על שני ראיונות ודיווח עצמי. מסכי העבודה והכללים התפעוליים הם בחירות עיצוב שנבנו על בסיס הממצאים.
-- **משימה 2 — ארבעה תרחישים.** Flow 1 עוסק בהחלפת מידה עם שליח. Flow 2 עוסק במסירה עצמית וזיכוי. Flow 3 עוסק במחלוקת על אחריות ודמי משלוח. Flow 4 עוסק בהחזרה שהתעכבה ובתיקון זיכוי שגוי. בגרסה הנוכחית המסירה העצמית הותאמה לחנות, והעיכוב ניתן לסימון ידני.
-- **שלוש החלטות מוצר.** להציג אחריות, עלויות וצפי לפני אישור. לשתף סטטוס בין הלקוחה לעובד, כולל מצב עיכוב. להציג לעובד סיכום זיכוי לבדיקה לפני הביצוע ולאפשר תיקון מקושר בעת הצורך. בדיקת הזיכוי כבר קיימת ברמת הדגמה. תיקון מקושר הוא כיוון להמשך.
+- **Assignment 1 · Research and empathy.** The customer described three needs: to understand whether the return is worth it in cost, time and effort; to do it on her own; and to know what is happening while she waits. The store owner described a double check to prevent a wrong refund, and how hard it is to fix one after it was made. Spotting recurring return patterns also came up as hard. The research is based on two interviews and self-reporting. The work screens and operational rules are design choices built on these findings.
+- **Assignment 2 · Four scenarios.** Flow 1: size exchange with a courier. Flow 2: self drop-off and refund. Flow 3: a dispute over responsibility and shipping fees. Flow 4: a delayed return and correcting a wrong refund. In the current version, self drop-off happens at the store, and a delay is marked manually by the worker.
+- **Three product decisions.**
+  1. Show responsibility, costs and expected timing before the customer confirms.
+  2. Share one status between the customer and the worker, including a delay state.
+  3. Show the worker a refund summary to check before executing it, and allow a linked correction afterwards.
 
-דוגמת YGR משמשת השראה לפורמט ההדגמה. אפשר לעבור בין שני התפקידים ולהציג כיצד פעולה בצד אחד משפיעה על הצד האחר. הבנצ׳מרק של Terminal X מתייחס לשימוש במונחים מוכרים מהאזור האישי ובתהליכי החזרה והחלפת מידה. [YGR · תצוגה משולבת](https://yaarong.github.io/ygr-prototype/#both) · [Terminal X · החזרות והחלפות](https://www.terminalx.com/help-returns)
+  All three are implemented in the prototype.
 
-## 2. מה כבר עובד בצד הלקוחה
+The YGR example inspired the demo format: you can switch between the two roles and show how an action on one side affects the other. The Terminal X benchmark covers using terms customers already know from the personal area and from return and size-exchange flows. [YGR · combined view](https://yaarong.github.io/ygr-prototype/#both) · [Terminal X · returns and exchanges](https://www.terminalx.com/help-returns)
 
-| מסך | התנהגות קיימת |
+**Content rule.** Every item in the demo, on both sides, is a DonkFashion fashion product from the catalog (clothing, shoes, bags, beauty, luggage). There are no car parts or senior-care products. The car-accessory dispute from the interview (Flow 3) became a fashion case: the customer reports a defect, and the worker decides who is responsible.
+
+## 2. Customer side · what already works
+
+| Screen | Current behavior |
 |---|---|
-| **דף הבית והפרופיל** | נותנים הקשר של חנות ומאפשרים להגיע ל״ההזמנות שלי״, ל״החזרת מוצרים״ ול״ההחזרות שלי״. |
-| **ההזמנות שלי** | כותרת, תמונות מוצר אמיתיות, מידע לזיהוי ההזמנה וכפתור החזרה בכל כרטיס. התחלה מכרטיס מציגה תחילה את אותה הזמנה, עם אפשרות להוסיף פריטים מהזמנות אחרות. כניסה כללית להחזרה מציגה את כל ההזמנות. |
-| **בחירת פריטים להחזרה** | פריטים מקובצים לפי הזמנת מקור. ליד פריט זכאי מוצג המועד האחרון, וליד פריט חסום מופיעה הסיבה. אפשר להחזיר כמה פריטים מכמה הזמנות בבקשה אחת. פס ״סכום הזיכוי הצפוי״ מתעדכן כבר בשלב זה. |
-| **סיבת החזרה** | כרטיס נפתח לכל פריט. בוחרים סיבה וסוג החזרה במפורש. כשפריט הושלם, הכרטיס שלו נסגר והכרטיס של הפריט הבא שטרם הושלם נפתח. החלפת מידה מופיעה כשסיבת ההחזרה והמלאי מאפשרים אותה. אפשר להחיל סיבה על פריטים מתאימים שטרם הוגדרו. אפשר לשלב החלפה וזיכוי בבקשה אחת. |
-| **בחירת דרך מסירה** | שליח עד הבית או מסירה בחנות. בשליח בוחרים יום וחלון שעות. עריכת פריטים מאפשרת לשמור שינויים או לחזור למסירה עם הבחירה הקודמת. שם הפריט בולט, והזמנת המקור מוצגת מתחתיו. |
-| **סיכום ההחזרה** | מסך לקריאה בלבד, מובחן מהמסירה באמצעות רקע ירוק וכותרת ״בדיקה לפני פתיחת הבקשה״. מוצגים דרך המסירה, הפריטים, הזיכוי לפי הזמנת מקור ואמצעי התשלום. הברקוד לא מוצג כאן: במסירה בחנות מופיעה הודעה שהוא ייווצר אחרי האישור. האישור פותח חלונית קצרה עם ״אישור״ או חזרה לעריכה. |
-| **פרטי החזרה ומעקב** | מציגים מספר בקשה, הוראות מסירה, סטטוס עם הבחנה בין שלב שהושלם, שלב נוכחי ושלב עתידי, וצפי או תוצאה לכל פריט. במסירה בחנות נוצר ברקוד Code 128 עם מספר להקלדה ידנית, והוא זמין במעקב עד המסירה. בשליח מוצגים היום וחלון השעות. |
-| **ההחזרות שלי** | כרטיסי הבקשות נפתחים בלחיצה, עם חץ ותווית סטטוס. הרשימה גוללת, וכפתור ״יצירת החזרה חדשה״ נשאר גלוי בתחתית. אייקון המידע פותח מדיניות החזרות וביטולים. כפתור ביטול מופיע כאן ובמעקב לבקשות שניתן לבטל. |
+| **Home and profile** | Give store context and lead to ״ההזמנות שלי״ (My orders), ״החזרת מוצרים״ (Return items) and ״ההחזרות שלי״ (My returns). |
+| **My orders** | Title, real product images, details that identify the order, and a return button on every card. Starting from a card shows that order first, with an option to add items from other orders. The general return entry shows all orders. |
+| **Choose items to return** | Items are grouped by source order. An eligible item shows its last return date; a blocked item shows why. Several items from several orders can go in one request. The ״סכום הזיכוי הצפוי״ (expected refund) bar already updates at this step. |
+| **Return reason** | A card opens for each item. The reason and the return type are chosen explicitly. When an item is complete, its card closes and the next incomplete card opens. Size exchange appears when the reason and stock allow it. A reason can be applied to matching items that are not set yet. Exchange and refund can be mixed in one request. |
+| **Handoff method** | Courier to the door, or drop-off at the store. A courier needs a day and a time window. Editing items lets the customer save changes, or go back to handoff with the earlier choice kept. The item name stands out, with the source order below it. |
+| **Return summary** | Read-only, set apart from the handoff screen by a green background and the heading ״בדיקה לפני פתיחת הבקשה״ (Check before opening the request). Shows the handoff method, the items, the refund per source order and the payment method. No barcode here: for a store drop-off a note says it will be created after confirming. Confirming opens a short popup with ״אישור״ (Confirm) or going back to edit. |
+| **Return details and tracking** | Request number, handoff instructions, a status timeline that tells apart done, current and future stages, and an expected result per item. A store drop-off gets a Code 128 barcode with digits for manual entry, available in tracking until the handoff. A courier return shows the day and time window. |
+| **My returns** | Request cards open on tap, with an arrow and a status label. The list scrolls, and ״יצירת החזרה חדשה״ (Create a new return) stays visible at the bottom. The info icon opens the return and cancellation policy. A cancel button appears here and in tracking for requests that can still be cancelled. |
+| **Notifications** | A bell on the phone home screen ([notifications.jsx](src/notifications.jsx)). Worker actions that change something for the customer send a notification. Tapping one opens the request and marks it read. |
 
-### כללים שצריך לשמור בצד העובד
+### Rules the worker side must keep
 
-- **זכאות לפי פריט.** מותר לפתוח בקשה עד סוף היום ה־14 ממסירת הפריט, לפי התאריך המקומי בישראל. אם לפריט יש מועד מסירה משלו, הוא גובר על מועד המסירה המשותף של ההזמנה. יש חריגי זכאות, כגון פריטים היגייניים. בקשה קיימת שלא בוטלה חוסמת בקשה כפולה על אותו פריט.
-- **בקשה אחת ומספר אחד.** כל פריט שומר את מזהה הזמנת המקור שלו, סיבה והחלטה על זיכוי או החלפה. המספר שמוצג בסיכום נשאר זהה לאחר האישור, לדוגמה `R-5101`. חיפוש בעמדת העובד פותח את הבקשה אחרי שהלקוחה אישרה אותה.
-- **שתי דרכי מסירה.** מסירה בחנות חינם. שליח עולה 35 ₪ פעם אחת לבקשה, עם פטור כשיש סיבה באחריות החנות. החלפת מידה בחנות נמסרת בעת המסירה, והחלפה עם שליח מתבצעת באותו ביקור. דואר הוסר בעקבות החלטת עיצוב מאוחרת.
-- **חישוב זיכוי.** עד שנבחר סוג החזרה, החישוב המוצג מניח זיכוי כספי לפריט. עד שנבחרה דרך מסירה, הצפי מניח מסירה בחנות. אלה הנחות לחישוב בלבד. כשיש דמי שליח וזיכוי, הניכוי מחולק באופן יחסי לפי שווי פריטי הזיכוי בכל הזמנה, עם עיגול באגורות. אם אין זיכוי לנכות ממנו, למשל בהחלפות בלבד, מוצג תשלום מדומה לאישור. הצפי הוא עד שלושה ימי עסקים מהקליטה. יעד הזיכוי הוא אמצעי התשלום המקורי של כל הזמנה.
-- **ביטול ושינוי איסוף.** בקשה ניתנת לביטול עד איסוף הפריטים או מסירתם בחנות. הביטול נשאר בהיסטוריה ומשחרר את הפריטים לבקשה חדשה אם הם עדיין זכאים. שינוי יום או חלון איסוף ננעל מתחילת היום שלפני האיסוף. למשל, לאיסוף בחמישי אפשר לשנות מועד עד סוף שלישי. שינוי מועד וביטול הם פעולות עם כללים שונים.
-- **שליטה בטיוטה.** חזרה בין שלבים שומרת בחירות. יציאה מהמסלול מבקשת אישור לפני מחיקת הטיוטה. סיכום אינו עורך את הנתונים ישירות. אפשר לחזור ממנו למסירה ולערוך.
+- **Eligibility per item.** A request can be opened until the end of day 14 after the item was delivered, by the local date in Israel. An item's own delivery date overrides the order's shared delivery date. Some items are excluded, such as hygiene products. An existing request that was not cancelled blocks a duplicate request for the same item.
+- **One request, one number.** Every item keeps its source order ID, its reason and the refund-or-exchange decision. The number shown in the summary stays the same after confirming, for example `R-5101`. Searching at the worker station opens the request once the customer has confirmed it.
+- **Two handoff methods.** Store drop-off is free. A courier costs 35 ₪ once per request, waived when a reason is the store's responsibility. A size exchange at the store is handed over at drop-off; an exchange by courier happens on the same visit. Mail was removed after a late design decision.
+- **Refund calculation.** Until a return type is chosen, the shown calculation assumes a money refund for the item. Until a handoff method is chosen, the expected date assumes a store drop-off. These are calculation assumptions only. When there is both a courier fee and a refund, the deduction is split proportionally by the value of refunded items in each order, rounded to the agora. If there is nothing to deduct from, for example exchanges only, a simulated payment is shown for confirmation. The expected time is up to three business days from intake. The refund goes to each order's original payment method.
+- **Cancel and pickup changes.** A request can be cancelled until the items are picked up or dropped off at the store. The cancellation stays in the history and frees the items for a new request if they are still eligible. Changing the pickup day or window locks from the start of the day before pickup; for a Thursday pickup the slot can be changed until the end of Tuesday. Rescheduling and cancelling follow different rules.
+- **Draft control.** Moving between steps keeps the choices. Leaving the flow asks before deleting the draft. The summary does not edit data directly; the customer goes back from it to handoff and edits there.
 
-## 3. עשר ההיוריסטיקות של נילסן
+## 3. Nielsen's ten heuristics · customer side
 
-הטבלה מתעדת דוגמאות קיימות באב־הטיפוס ונקודות יישום לצוות. הדוגמאות הן בסיס להערכה עצמית לפי ההנחיה של הקורס. ממצאי בדיקות המשתמשים יתועדו אחרי ביצוען. [Nielsen Norman Group · עשר ההיוריסטיקות](https://www.nngroup.com/articles/ten-usability-heuristics/)
+All of these are implemented. They form the team's self-evaluation for the customer persona; usability-test findings will be added after the sessions. [Nielsen Norman Group · the ten heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
 
-| # | היוריסטיקה | איך היא באה לידי ביטוי כיום | מה לבדוק או ליישם בצד העובד |
+| # | Heuristic | How the customer interface meets it |
+|---|---|---|
+| 1 | Visibility of system status | Breadcrumbs show where the customer is in the return flow and what is left. The expected-refund bar updates on every choice. After confirming, the tracking timeline shows what is done and what is next, and a delay marked by the worker updates the expected date on the phone. |
+| 2 | Match between the system and the real world | Every icon is built to be read without explanation: truck for courier, store for drop-off, bell for notifications, bag, info and back arrow. Terms are the ones customers know from fashion sites: ״מסירה בחנות״ (store drop-off), ״החלפת מידה״ (size exchange), ״זיכוי״ (refund). Real product images and a barcode shown at the counter match the physical errand. |
+| 3 | User control and freedom | Pressing the back arrow while creating a return keeps everything entered, so moving forward again finds it in place. If back, or the DF logo, would take the customer out of the return flow, a popup warns that the current return will be discarded and asks to confirm; the default is to stay. Items can be edited from later steps, a pickup slot can be changed while allowed, and a request can be cancelled until handoff. |
+| 4 | Consistency and standards | The DF logo is always in the header and always leads home. Every inner screen has the same header: back, title, logo. Green is the primary action and red is cancel. The same return ID appears in the summary, in tracking and at the worker station. |
+| 5 | Error prevention | A return summary appears before the request goes live. It is read-only, so nothing changes by accident. Its confirm button opens a popup saying the return is about to be submitted: confirm, or go back to edit the details. Blocked items and unavailable sizes cannot be picked and say why, and required choices are checked before moving on. |
+| 6 | Recognition rather than recall | Order numbers, item images, prices and dates appear at every step, so nothing has to be remembered from an earlier screen. The digits for manual entry sit under the barcode. |
+| 7 | Flexibility and efficiency of use | A return can start from a specific order card or from the general entry. One request can hold items from several orders. A reason can be applied to all matching items at once. Each completed item card closes and opens the next one. The bottom bar keeps the next step and ״יצירת החזרה חדשה״ in reach while scrolling. |
+| 8 | Aesthetic and minimalist design | Every step has one clear primary action and only the information needed for that decision. Handoff and summary are visually separate. |
+| 9 | Help users recognize, diagnose and recover from errors | Popups explain actions the customer may not intend before they happen: leaving the flow (draft is deleted), submitting the return, cancelling a request. A blocked item says why. If eligibility changes at the moment of confirming, the customer returns to item selection with a message naming the item, and the other choices are kept. |
+| 10 | Help and documentation | The return flow shows exactly the steps to take, in order, and guides the customer so she does not make a mistake. The info icon opens the return and cancellation policy. Tracking explains how to hand over the items and how to change a pickup. |
+
+## 4. Assignment 3 · course requirements and submission
+
+- **Part A · Creating screens.** A working interactive prototype for both personas, with the core screens at the size of the device each one uses. Show background that explains where the action starts, and a complete screen sequence. Use representative and varied content: relevant images, names, dates, times and amounts. Base decisions on the scenarios, interviews, empathy maps and insights from the earlier assignments.
+- **What Part A submits.** A working link to both interfaces and a PDF with static screens, a benchmark of similar interfaces, and a reasoned design decision for each interface, including palette and style. Next to each main screen, it is recommended to link the choice to the relevant insight or Flow.
+- **Level of interactivity.** From the usability tests on, the core actions must work through the screens themselves. When a task needs typing, choosing, opening a menu or moving between screens, the participant does it. Secondary actions such as settings and logout can appear as needed. Simulated logic is enough for payment, scanning, the queue and sending updates. A database or full backend is not required.
+- **Part B · Two evaluations.** The team evaluates the prototype against all ten of Nielsen's heuristics. Separately, plan and run usability tests with **at least four participants, at least two from each persona**. Record on video, summarize findings and propose improvements. An unfinished scenario is also a finding. Recommendations cite the finding in square brackets, for example `[Nielsen 5]` or `[Worker test 2, 03:20]`.
+- **Submission status.** There is a [draft PDF](submission/DonkFashion-Ass3.pdf) with screenshots, benchmark, an initial evaluation and a test plan. Before submitting: update the screenshots to the final version, verify the public link, and add findings and recordings from real participant sessions. Automated checks and browser runs verify technical behavior only.
+
+## 5. Returns center · worker station
+
+### What the station has
+
+A desktop station at a fixed 1440×900, in Hebrew and RTL: [workerDemo.jsx](src/workerDemo.jsx). The frame never reflows to fit its content. When there is not enough room (in `#both` or a small window) the whole frame is scaled down with `scale`. The queue is on the right, the request card on the left, and the scan and search field across the top. Popups (`Sheet` in [ui.jsx](src/ui.jsx)) open over the interface they belong to, the phone or the station, not the middle of the screen. Every action is sent as a `worker` action to the reducer in [returnState.js](src/returnState.js), logged in the handling history and reflected on the phone in the same request. The action carries the step the worker saw (`expectedStep`), so a double or stale click never runs twice.
+
+| Part | Behavior |
+|---|---|
+| **Scan and search** | Focused on load. Accepts `R-5101` or `5101` plus Enter, so it also works with a scanner that acts as a keyboard. The placeholder reads ״לדוגמה R-4167 או 4167״ (e.g. R-4167 or 4167), with the IDs isolated so RTL does not scramble them. A search with no match shows what was typed and suggests checking the digits under the barcode. ״סמלץ קריאת ברקוד״ (Simulate barcode read) types the number the way a real scanner does. It reads the next barcode in the process: first a customer's phone at the counter (store drop-off not yet handed over), then the label of a package waiting for intake. If there is none, a message says so. |
+| **Queue** | Filter chips by stage, each with a count: all, awaiting handoff, to receive, to inspect, to approve refund, delayed, done, cancelled. The queue is grouped by stage in work order: awaiting handoff, intake, inspection, refund approval, done, cancelled. Each group has a heading and a count, with space and a line between groups. Inside a group, requests are sorted by opening date, newest first, and each row shows its opening date. Every row has ID, customer, handoff method, item count, a stage label (text and color) and timing. A request more than 24 hours past intake is marked red; a delayed request is marked amber. Every filter has an empty state. |
+| **Request card** | Title row: ״החזרה R-xxxx״, the stage label, and ״סימון עיכוב ועדכון צפי״ (Mark delay and update ETA) or ״חזרה לטיפול רגיל״ (Back to normal handling) when relevant, with ✕ at the far end. Below it, on the right, ״פרטים אישיים״ (Personal information): name, phone and email, each with an icon. On the left, the handoff method, and under it ״פרטי ההחזרה״ (Return information): return number, opening date (day, time and how many days ago) and the payment card. When the request spans several cards, each card line names its orders. The card is not repeated in the stage below. Then the stage bar, with ״חזרה לשלב קודם״ (Back to previous stage) at its right edge. The bar has four stages: handoff, intake, inspection and refund. The phone's first stage, ״אושרה״ (approved), is left out because the station only sees requests the customer already confirmed, so it would always be complete. A completed stage reads in the past tense, like the phone timeline (`stages()`: ״נאספה״ picked up, ״התקבלה״ received, ״נבדקה״ inspected, ״הטיפול הסתיים״ finished). A stage not yet completed says what it waits for: ״ממתין לאישור שליח״ (or ״למסירה בחנות״), ״ממתין לקליטה״, ״ממתין לבדיקה״, ״ממתין לזיכוי״. The next stage is highlighted. Items are grouped by source order, with the reason and the requested outcome. A cancelled request is read-only, with guidance for when the items arrive anyway. |
+| **Leaving a request** | ✕, the DF logo in the station header and `Esc` all return to the station home: no request open, full queue, clean search. Leaving and switching follow one rule: they ask only when the open request has unsaved marks. Leaving opens ״לצאת מהבקשה?״ (Leave the request?), whose default is ״המשך בטיפול״ (Continue handling), so Enter does not leave by accident. Switching to another request (queue click, `↓`/`↑`, search or scan) opens ״לעבור לבקשה R-xxxx?״ (Move to request R-xxxx?) names the stage, says the changes will be lost, and offers ״מעבר בלי לשמור״ (Switch without saving) or the default ״המשך בבקשה R-xxxx״ (Stay in R-xxxx). Each stage reports its own unsaved state (`useUnsaved`): exchange checkboxes at handoff, marks at intake, results at inspection, and an open correction form. |
+| **Keyboard shortcuts** | For regular workers. The ⓘ button in the station header, or `?`, opens the list. `/` jumps to the scan field, `S` simulates a scan, `↓`/`↑` move through the queue, `1`–`8` filter by stage, `Enter` runs the stage's primary action and a second `Enter` confirms in the popup (except the refund popup, where it goes back), `A` marks all received, `D` marks a delay, `B` goes back a stage, `Ctrl+Z` steps back to where the worker came from (see below), and `Esc` returns home like clicking DF. Keys are matched by physical position (`event.code`), so they also work with the Hebrew layout. They do nothing while typing in a field (there `Ctrl+Z` keeps undoing the typing) or when focus is on the phone. Buttons opt in with `data-shortcut`, and the shortcut clicks them, so the stage's checks still run. |
+| **Ctrl+Z · step back** | The station keeps a trail of where the worker has been: requests opened, the home screen, and stages completed in a request. `Ctrl+Z` goes back one step. If the last thing done in the open request was completing a stage, it opens the ״חזרה לשלב קודם״ popup with that stage selected, so going back is still confirmed. Otherwise it returns to the request or home screen the worker came from, with the usual unsaved-changes popup when needed. A stage that can no longer be reopened (refund made, request cancelled) is skipped. Going back a stage, by `Ctrl+Z` or the button, removes the later stages from the trail. With nothing left, `Ctrl+Z` does nothing. |
+| **Moving between stages** | Every move to the next stage opens a confirmation popup with a summary: which items, what is missing or not approved, and what the customer will see. The popup's confirm button has the same text as the page button that opened it. ״חזרה לשלב קודם״ opens a popup to pick any earlier stage, as long as no refund was made. Marks already made stay as defaults. Going back before handoff gives the customer back the option to cancel. There are no back buttons inside the stages. |
+| **Handoff or pickup** | Each exchange item has a ״מסרתי מידה X״ (I handed over size X) checkbox. The handoff cannot be confirmed without it, and the message names the missing item. Buttons: ״אישור שהשליח אסף״ (Confirm the courier collected) or ״אישור מסירה בקופה״ (Confirm counter drop-off). |
+| **Intake** | ״התקבל״ (received) or ״חסר״ (missing) per item, and ״סימון הכל כהתקבל״ (Mark all received). A missing item drops out of the refund, and the customer sees ״הפריט לא התקבל״ (item not received). The button and the popup's confirm both read ״סיום קליטת חבילה״ (Finish package intake). The popup says the status will move to inspection and that from then on there are 24 hours to finish checking the items. Intake starts the 24-hour clock and the expected date. |
+| **Inspection** | ״תקין״ (OK) or ״נמצאה בעיה״ (problem found) per item. A problem requires a finding from a closed list (`ISSUES` in [data.js](src/data.js)) and allows an internal note. Choosing ״אחר״ (Other) opens a required detail field, and that text is also shown to the customer (`issueText`). Confirm: ״שמירת תוצאות הבדיקה״ (Save inspection results). |
+| **Check before refund** | Customer, request number, handoff method and a table per order: refund destination, item total, courier-fee deduction and net. The amount comes from `settle()`, over received and approved items only. Below it: excluded items, exchanges handed over, and a collapsible list of every item in the request with its result (open here, closed on the done screen). Help text: ״בדקו שהלקוח, ההזמנות והכרטיסים נכונים. אי אפשר לבטל זיכוי אחרי ביצוע.״ (Check the customer, orders and cards are right. A refund cannot be undone once made.) ״ביצוע זיכוי X ₪״ (Execute refund X ₪) opens a popup with the same button. The popup opens with a red warning box, a warning triangle and ״פעולה בלתי הפיכה״ (Irreversible action): once made, the refund cannot be undone, and a mistake can only be fixed with a linked supplementary refund. The refund is protected from running twice (`canRefund` is checked against the latest state). |
+| **Delay** | An alert when 24 hours have passed since intake with no inspection. ״סימון עיכוב ועדכון צפי״ in the request header opens a popup with a reason and a new expected date 1–3 business days out. The customer sees ״הטיפול מתעכב״ (handling is delayed), the reason and the date. ״חזרה לטיפול רגיל״ clears the mark. |
+| **Customer notifications** | Handoff or pickup, intake (full or partial), inspection (OK or with an item not approved), refund or closing, delay with ETA, back to normal handling and refund correction all send a notification. Going back between stages does not. Only requests of the signed-in customer (Deni) reach the phone. |
+| **Linked refund correction** | A finished request shows ״בדיקה שנייה״ (Second check) when a courier fee was deducted although the reason was the store's responsibility. ״פתיחת תיקון זיכוי״ (Open refund correction): order, amount (up to the remaining deduction, `correctionRoom`) and reason, then confirmation. The amount field's arrows step by 1 ₪. The correction is saved as `R-5094-T1`, and the original refund is untouched. The phone shows ״זיכוי משלים״ (supplementary refund) and ״סה״כ זוכה״ (total refunded). |
+
+**Demo requests** live in [seed.js](src/seed.js), all fashion items from the catalog, and every customer has a made-up phone number. The IDs are below 5101, so the first request the customer opens is still `R-5101`. The phone only shows Deni's requests.
+
+| Request | Customer | State | Why it is there |
 |---|---|---|---|
-| 1 | נראות מצב המערכת | פירורי לחם מציגים את השלב הפעיל. פס הזיכוי מתעדכן מיד. לאחר האישור, ציר המעקב מציג מה הושלם ומה עתידי. סימון עיכוב בעמדת העובד משפיע על הצפי בנייד. | להציג סטטוס בתור ובכרטיס ולתת משוב אחרי קליטה, בדיקה ואישור. להראות מה הפעולה הבאה. |
-| 2 | התאמה בין המערכת לעולם האמיתי | מונחים כמו ״מסירה בחנות״, ״החלפת מידה״ ו״זיכוי״, תמונות פריטים אמיתיות וברקוד שמוצג בקופה. | להשתמש בשפה התפעולית של העובד ולהבדיל בין מסירה פיזית, קליטת הפריט, בדיקתו וזיכוי. |
-| 3 | שליטה וחופש פעולה | חזרה תוך שמירת טיוטה, עריכת פריטים, אישור לפני יציאה, שינוי מועד בזמן המותר וביטול בקשה לפני מסירה. | לאפשר חזרה מתצוגת הסיכום לבדיקה. לתכנן מסלול תיקון ברור אם הזיכוי כבר בוצע. |
-| 4 | עקביות וסטנדרטים | כותרות עם חזרה ולוגו DF, פעולה ראשית בירוק וביטול באדום. אותו מזהה החזרה מופיע בסיכום, במעקב ובעמדת העובד. | לשמור על שמות שלבים עקביים ועל סימון סטטוס שמשלב טקסט וצבע. |
-| 5 | מניעת שגיאות | פריטים ומידות חסומים עם הסבר. בחירות נדרשות נבדקות לפני המשך. סיכום לקריאה בלבד וחלונית אישור מקדימים את פתיחת הבקשה. בעמדת העובד קיימת תיבת אימות לפני אישור בדיקה. | להגביל מעבר לפי שלב ולהציג לפני הזיכוי את הלקוחה, הזמנות המקור, יעד התשלום, הניכויים והסכום. למנוע פעולה כפולה בלחיצה חוזרת. |
-| 6 | זיהוי במקום זכירה | תמונות, מספרי הזמנה, מחירים ותאריכים מופיעים ליד הפריטים. המספר להקלדה מופיע מתחת לברקוד. | להציג פריט, מידה, הזמנת מקור, סיבה ותוצאה מבוקשת יחד בעת קליטה ובדיקה. |
-| 7 | גמישות ויעילות | אפשר להתחיל החזרה מכרטיס הזמנה או מכניסה כללית ולהחיל סיבה זהה על פריטים מתאימים. העובד יכול לאתר בקשה בסריקה, בהקלדה או בבחירה מהתור. | לשמור על חיפוש מהיר והזנה באמצעות Enter. לבדוק אם סינון לפי שלב ועיכוב עוזר כשהתור גדל. |
-| 8 | עיצוב אסתטי ומינימליסטי | לכל שלב יש פעולה ראשית ברורה. בחירת המסירה נפרדת ויזואלית מהסיכום. בר תחתון משאיר את היצירה וההמשך נגישים בזמן גלילה. | להשאיר את התור ליד הכרטיס ולהציג בכל שלב את המידע הנחוץ לקבלת ההחלטה. |
-| 9 | זיהוי שגיאות, אבחון והתאוששות | פריטים חסומים מסבירים למה. שינוי בזכאות באישור יכול להחזיר לבחירה עם שאר הפריטים שמורים. חיפוש שלא מצא בקשה מציג הודעה. | להציע הקלדה כאשר סריקה נכשלת. בהמשך, לזהות פריט חסר או לא תואם ולעזור לעובד לתקן את הבחירה. |
-| 10 | עזרה ותיעוד | אייקון מידע פותח את תנאי ההחזרה והביטול. מסך המעקב מסביר איך למסור ואיך לשנות איסוף. | לתת הנחיה קצרה בנקודת הפעולה, למשל מה לבדוק לפני קליטה ומה להזין כשהברקוד אינו נקרא. |
+| R-5097 | יוסי מזרחי | Received 26 hours ago, not inspected | Flow 4 · 24-hour alert |
+| R-5098 | מאיה כהן | Waiting for refund approval, free pickup | Flow 3 · defect the store is responsible for |
+| R-5096 | נועה לוי | Picked up, waiting for intake, 35 ₪ courier fee | Partial intake and splitting the deduction |
+| R-5094 | דני אבדיה | Finished, 35 ₪ deducted by mistake | Flow 4 · linked correction, visible on the phone |
+| R-5099 | רון אלון | Cancelled in the app | Cannot be received or refunded |
 
-## 4. משימה 3 · דרישות הקורס וההגשה
+### Design decisions and ideas behind the station
 
-- **שלב א׳ — יצירת מסכים.** אב־טיפוס אינטראקטיבי עובד לשתי הפרסונות, עם מסכי הליבה בגודל המכשיר שבו כל אחת עובדת. הציגו רקע שמסביר מאיפה מגיעים לפעולה ורצף מסכים שלם. השתמשו בתוכן מייצג ומגוון, למשל תמונות רלוונטיות, שמות, תאריכים, שעות וסכומים. בססו את ההחלטות על תרחישי השימוש, הראיונות, מפות האמפתיה והתובנות מהשלבים הקודמים.
-- **מה מגישים בשלב א׳.** קישור עובד לשני הממשקים ו־PDF עם מסכים סטטיים, בנצ׳מרק לממשקים דומים והחלטת עיצוב מנומקת לכל ממשק, כולל צבעוניות וסגנון. מומלץ לקשר ליד כל מסך מרכזי את הבחירה לתובנה או ל־Flow הרלוונטי.
-- **רמת אינטראקטיביות.** כבר בבדיקות המשתמשים, פעולות הליבה צריכות לעבוד דרך המסכים עצמם. כשמשימה מחייבת הקלדה, בחירה, פתיחת תפריט או מעבר מסך, הנבדק צריך לבצע אותן. פעולות משניות כמו הגדרות והתנתקות יכולות להופיע לפי הצורך. לוגיקה מדומה מספיקה לפעולות כמו תשלום, סריקה, תור ושליחת עדכון. מסד נתונים או שירותי צד שרת מלאים אינם דרישה של המטלה.
-- **שלב ב׳ — שתי הערכות.** הצוות מבצע בעצמו הערכה לפי כל עשר ההיוריסטיקות של נילסן. בנפרד מכינים תוכנית ומבצעים בדיקות שמישות עם **לפחות ארבעה משתתפים, לפחות שניים מכל אחת משתי הפרסונות**. מתעדים בווידאו, מסכמים ממצאים ומציעים שיפורים. אפשר ללמוד גם מתרחיש שלא הושלם. ההמלצות מפנות לממצא בסוגריים מרובעים, לדוגמה `[נילסן 5]` או `[בדיקת עובד 2, 03:20]`.
-- **מצב ההגשה.** יש [טיוטת PDF](submission/DonkFashion-Ass3.pdf) עם צילומי מסכים, בנצ׳מרק, הערכה ראשונית ותוכנית בדיקה. לפני ההגשה יש לעדכן את הצילומים לפי הגרסה הסופית, לאמת את הקישור הציבורי ולהוסיף ממצאים ותיעוד של בדיקות משתתפים בפועל. בדיקות אוטומטיות ובדיקות דפדפן מאמתות התנהגות טכנית.
+These came up while building and reviewing the station. Each one ties back to the research or to a problem seen in a walkthrough.
 
-## 5. מרכז ההחזרות · עמדת העובד
+**Layout and visual language**
+- **Same visual language as the phone.** Same tokens, DF logo and green for the primary action. Red is for errors and cancelling; amber (`--warn`) is for delay and alerts. Every status label carries text, never color alone.
+- **Workstation density.** Queue and card side by side, so the worker never loses their place in the queue ("what gets put aside gets forgotten", Assignment 1). Each stage shows only that stage's action.
+- **Fixed 1440×900 frame, scaled rather than reflowed.** The layout a tester sees is the layout in the screenshots, and nothing jumps when content changes. Measuring against the window, not the content, avoided a resize feedback loop.
+- **Popups over their own interface.** In `#both`, a worker popup covers the station and a customer popup covers the phone, so it is always clear whose decision it is.
+- **Personal information apart from return information.** Who the customer is (name, phone, email) is separate from what the request is (number, opening date, handoff). The phone number is there because counter and courier problems are usually solved with a call. "Opened … · 3 days ago" saves the worker from doing date math.
 
-### מה קיים בעמדה
+**Flow and wording**
+- **Queue in work order.** Grouping by stage in the order the work is done, then newest first, turns the queue into a to-do list. Red at 24 hours and amber for delayed make the cases that need attention stand out without opening them.
+- **Stage bar that says what it is waiting for.** An early version used the customer's past-tense names for every stage, so a stage that had not happened yet already read "received". Now done stages are past tense and pending ones say ״ממתין ל…״ (waiting for …). The phone's ״אושרה״ stage was dropped from the station: it was complete on every request and could not be reached, so it only took space.
+- **Payment where the request is described.** The payment card belongs to the request, not to a stage, so it sits in ״פרטי ההחזרה״ once instead of repeating above every order in every stage. The refund table still shows the destination card per order, because that is the thing being checked.
+- **One way back.** Each stage used to have its own back button next to ״חזרה לשלב קודם״, which did the same thing. They were removed; one control at the edge of the stage bar goes back to any earlier stage until money moves.
+- **A popup confirms exactly what was clicked.** The confirm button in every popup repeats the text of the page button that opened it, so the worker never wonders whether "Confirm" means the same thing.
+- **Plain consequences instead of internal jargon.** The intake popup first said "the 24-hour clock starts now", which was unclear in our review. It now says the status moves to inspection and that inspection must be finished within 24 hours.
+- **Dual wording.** Every finding in `ISSUES` has an operational label for the worker and a customer-facing sentence. For ״אחר״ (Other) the worker writes the text, and the customer sees it.
+- **Everything in view at the decision.** At the refund check and on the done screen, the full item list with each item's result sits under the money table, collapsible so the amount stays in view.
 
-עמדת מחשב בגודל קבוע של 1440×900 בעברית וב־RTL, [workerDemo.jsx](src/workerDemo.jsx). המסגרת לא משנה את הפריסה לפי התוכן. כשאין מספיק מקום (ב־`#both` או בחלון קטן) היא מוקטנת כולה ב־`scale`. התור מימין, כרטיס הבקשה משמאל ושדה סריקה וחיפוש בראש המסך. חלוניות (`Sheet` ב־[ui.jsx](src/ui.jsx)) נפתחות מעל הממשק שאליו הן שייכות, הנייד או העמדה, ולא במרכז המסך. כל פעולה נשלחת כפעולת `worker` ל־reducer ב־[returnState.js](src/returnState.js), מתועדת בהיסטוריית הטיפול ומשתקפת בנייד באותה בקשה. הפעולה כוללת את השלב שהעובד ראה (`expectedStep`), ולכן לחיצה כפולה או ישנה לא מתבצעת פעמיים.
+**Safety around money**
+- **Double check before money.** The refund table and its confirmation answer the store owner's fear of a wrong refund that is hard to reverse. The confirmation leads with a red warning triangle and ״פעולה בלתי הפיכה״, the only popup styled this way, so it cannot be mistaken for a routine stage change. It is also the only stage popup whose default is going back (״חזרה לסיכום״): Enter, Enter never moves money; executing takes a deliberate click or Tab to the button. After execution there is no "undo", only a linked correction, following the quote "it's simpler… to fix it again" (״יותר פשוט… לתקן אותה מחדש״).
+- **Stale and double actions are ignored.** Every action carries the step the worker saw, and the refund checks `canRefund` on the latest state.
+- **Safe defaults in popups.** Where a popup can lose work (leaving a request), the default button is the safe one, so Enter keeps the worker where they were.
+- **Warn only when something would be lost.** Switching between requests and returning to the station home are frequent, so both ask only when the open stage holds marks that were not saved. An earlier version asked on every exit from an unfinished request, which interrupted simply looking around. Moving through the queue to look stays one click.
 
-| חלק | התנהגות |
-|---|---|
-| **סריקה וחיפוש** | השדה בפוקוס בפתיחה. מקבל `R-5101` או `5101` ו־Enter, ולכן מתאים גם לסורק שפועל כמקלדת. חיפוש ללא התאמה מציג את מה שהוקלד ומציע לבדוק את הספרות שמתחת לברקוד. ״סמלץ קריאת ברקוד״ מקליד את המספר כמו סורק אמיתי. הוא קורא את הברקוד הבא בתהליך: קודם הטלפון של לקוח בקופה (מסירה בחנות שטרם נמסרה), ואחר כך תווית של חבילה שממתינה לקליטה. אם אין כזה, מוצגת הודעה. |
-| **תור** | צ׳יפים לסינון לפי שלב, עם מונה לכל אחד: הכל, ממתין למסירה, לקליטה, לבדיקה, לאישור זיכוי, מתעכב, הושלם, בוטל. התור מקובץ לפי שלב, לפי סדר העבודה: ממתין למסירה, לקליטה, לבדיקה, לאישור זיכוי, הושלם, בוטל. לכל קבוצה כותרת ומונה, ויש רווח וקו ביניהן. בתוך כל קבוצה הבקשות ממוינות לפי תאריך פתיחה, החדשה למעלה, ותאריך הפתיחה מוצג בכל שורה. לכל שורה מזהה, לקוח, דרך מסירה, מספר פריטים, תווית שלב (טקסט וצבע) וצפי. בקשה שעברו 24 שעות מקליטתה מסומנת באדום, ובקשה מתעכבת בכתום. יש מצב ריק לכל סינון. |
-| **כרטיס בקשה** | לקוח, אימייל, מועד פתיחה ודרך מסירה. בשורת הכותרת, ליד ״החזרה R-xxxx״ ותווית השלב, מופיע ״סימון עיכוב ועדכון צפי״ (או ״חזרה לטיפול רגיל״) כשהוא רלוונטי. ״חזרה לשלב קודם״ נמצא בקצה הימני של פס השלבים (אושרה, נמסרה/נאספה וכו׳). כפתור ✕ סוגר את הבקשה וחוזר למסך הראשי. פס שלבים עם שמות זהים לציר בנייד (`stages()`). פריטים מקובצים לפי הזמנת מקור, עם כרטיס התשלום, הסיבה והתוצאה המבוקשת. בקשה שבוטלה מוצגת לקריאה בלבד עם הנחיה מה לעשות אם הפריטים הגיעו בכל זאת. |
-| **קיצורי מקלדת** | לעובדים קבועים. כפתור ⓘ בכותרת העמדה, או `?`, פותח את הרשימה. `/` מעביר לשדה הסריקה, `S` מסמלץ סריקה, `↓`/`↑` עוברים בין הבקשות בתור, `1`–`8` מסננים לפי שלב, `Enter` מפעיל את הפעולה הראשית של השלב ו־`Enter` נוסף מאשר בחלונית, `A` מסמן הכל כהתקבל, `D` מסמן עיכוב, `B` חוזר לשלב קודם ו־`Esc` סוגר. המקשים מזוהים לפי מיקום (`event.code`), ולכן עובדים גם בפריסה עברית. הם לא פועלים בזמן הקלדה בשדה או כשהמיקוד בנייד. כפתורים מצטרפים עם `data-shortcut`, והקיצור לוחץ עליהם, כך שהבדיקות של השלב עדיין רצות. |
-| **מעבר בין שלבים** | כל מעבר לשלב הבא נפתח בחלונית אישור עם סיכום: אילו פריטים, מה חסר או לא אושר, ומה יקרה ללקוחה. ״חזרה לשלב קודם״ פותח חלונית לבחירת כל שלב קודם, כל עוד לא בוצע זיכוי. הסימונים נשמרים כברירת מחדל. חזרה לפני המסירה מחזירה ללקוחה את האפשרות לבטל. |
-| **מסירה או איסוף** | לכל פריט להחלפה יש תיבת ״מסרתי מידה X״. אי אפשר לאשר מסירה בלי לסמן אותה, וההודעה מציינת איזה פריט חסר. |
-| **קליטה** | ״התקבל״ או ״חסר״ לכל פריט, וכפתור ״סימון הכל כהתקבל״. פריט חסר יוצא מהזיכוי, והלקוחה רואה ״הפריט לא התקבל״. הקליטה מפעילה את שעון 24 השעות ואת הצפי. |
-| **בדיקה** | ״תקין״ או ״נמצאה בעיה״ לכל פריט. בעיה מחייבת ממצא מרשימה סגורה (`ISSUES` ב־[data.js](src/data.js)) ומאפשרת הערה. אפשר לחזור לקליטה. |
-| **בדיקה לפני זיכוי** | לקוח, מספר בקשה, דרך מסירה וטבלה לפי הזמנה: יעד הזיכוי, סכום הפריטים, ניכוי דמי שליח ונטו. הסכום מחושב ב־`settle()` רק על פריטים שהתקבלו ואושרו. מתחת מופיעים פריטים שלא נכללו והחלפות שנמסרו. ״חזרה לבדיקה״, ואז חלונית אישור. הזיכוי מוגן מביצוע כפול (`canRefund` נבדק על המצב העדכני). |
-| **עיכוב** | התראה כשעברו 24 שעות מהקליטה בלי בדיקה. ״סימון עיכוב״ בכותרת הבקשה פותח חלונית עם סיבה וצפי חדש של 1–3 ימי עסקים. הלקוחה רואה ״הטיפול מתעכב״, את הסיבה ואת התאריך. ״חזרה לטיפול רגיל״ מבטל את הסימון. |
-| **התראות ללקוחה** | פעמון בדף הבית של הנייד ([notifications.jsx](src/notifications.jsx)). מסירה או איסוף, קליטה (מלאה או חלקית), בדיקה (תקינה או עם פריט שלא אושר), זיכוי או סגירה, עיכוב עם צפי, חזרה לטיפול רגיל ותיקון זיכוי שולחים התראה. חזרה אחורה בין שלבים לא שולחת. רק בקשות של הלקוחה המחוברת (דני) מגיעות לנייד. לחיצה על התראה פותחת את הבקשה ומסמנת אותה כנקראה. |
-| **תיקון זיכוי מקושר** | בבקשה שהסתיימה מופיעה ״בדיקה שנייה״ כשנוכו דמי שליח למרות סיבה באחריות החנות. ״פתיחת תיקון זיכוי״: הזמנה, סכום (עד יתרת הניכוי, `correctionRoom`) וסיבה, ואז אישור. החצים בשדה הסכום משנים אותו ב־1 ₪. התיקון נשמר כ־`R-5094-T1`, והזיכוי המקורי לא משתנה. בנייד מופיעים ״זיכוי משלים״ ו״סה״כ זוכה״. |
+**Speed for daily users**
+- **Scanner-first input.** The search field is focused on load and takes Enter, like a keyboard-wedge scanner. The simulated scan types the next barcode the process expects, so a demo looks like real counter work.
+- **Ctrl+Z as "take me back".** Workers expect the universal undo key to work. It steps back through places, not data: a completed stage reopens only through the same confirmation popup as the button, and money already moved is never undone by a key.
+- **Keyboard shortcuts that respect validation.** Shortcuts click the real buttons instead of calling actions directly, so every check still runs. Keys are matched by physical position, which works with a Hebrew keyboard layout.
 
-**בקשות דוגמה** ב־[seed.js](src/seed.js), כולן מוצרי אופנה מהקטלוג. המספרים נמוכים מ־5101, כך שהבקשה הראשונה שהלקוחה פותחת היא עדיין `R-5101`. בנייד מוצגות רק הבקשות של דני.
+### Benchmark for the station
 
-| בקשה | לקוח | מצב | למה היא שם |
-|---|---|---|---|
-| R-5097 | יוסי מזרחי | נקלטה לפני 26 שעות, לא נבדקה | Flow 4 · התראת 24 שעות |
-| R-5098 | מאיה כהן | ממתינה לאישור זיכוי, איסוף ללא עלות | Flow 3 · פגם באחריות החנות |
-| R-5096 | נועה לוי | נאספה, ממתינה לקליטה, דמי שליח 35 ₪ | קליטה חלקית וחלוקת הניכוי |
-| R-5094 | דני אבדיה | הסתיימה, נוכו 35 ₪ בטעות | Flow 4 · תיקון מקושר, נראה בנייד |
-| R-5099 | רון אלון | בוטלה באפליקציה | אי אפשר לקלוט או לזכות |
+Verify against current screenshots before using in the PDF.
 
-### החלטות עיצוב בעמדה
+- **Shopify Admin · Returns.** The refund screen shows item total, deductions and shipping, with the refund amount before the button. Ours: a table per order and card, because one request can span several orders.
+- **Loop Returns.** Pushes exchange before refund and updates the shopper at every stage. Ours: exchange and refund in one request, with the same stage names on both sides.
 
-- **אותה שפה חזותית כמו בנייד.** אותם טוקנים, לוגו DF וירוק לפעולה ראשית. אדום לשגיאה ולביטול, וענבר (`--warn`) לעיכוב ולהתראה. כל תווית מצב כוללת טקסט, לא רק צבע.
-- **צפיפות של עמדת עבודה.** תור וכרטיס זה לצד זה, כדי שהעובד לא יאבד את מקומו בתור (״מה שנדחה נשכח״, משימה 1). בכל שלב מוצגת רק הפעולה של אותו שלב.
-- **בדיקה כפולה לפני כסף.** טבלת הזיכוי וחלונית האישור עונות לחשש של בעל החנות מזיכוי שגוי שקשה לבטל. אחרי הביצוע אין ״ביטול״, יש תיקון מקושר, בהתאם לציטוט ״יותר פשוט… לתקן אותה מחדש״.
-- **ניסוח כפול.** כל ממצא ב־`ISSUES` כולל ניסוח תפעולי לעובד וניסוח ללקוחה.
+### Nielsen's ten heuristics · worker side
 
-### בנצ׳מרק לעמדה
+All implemented. This is the team's self-evaluation for the worker persona.
 
-לפני השימוש ב־PDF יש לאמת מול צילומי מסך עדכניים.
+| # | Heuristic | How the station meets it |
+|---|---|---|
+| 1 | Visibility of system status | While working on a request, the stage bar at the top of the card shows where it stands: completed stages in the past tense, the next one highlighted, later ones as ״ממתין ל…״ (waiting for …). In the queue, every request shows when it was opened, its current stage, and whether it breaks the rules: red when more than 24 hours passed since intake without inspection, amber when marked delayed. Filters show a count per stage, and the handling history records every action. |
+| 2 | Match between the system and the real world | Familiar everyday language instead of technical terms: ״מסירה בקופה״ (counter drop-off), ״השליח אסף״ (courier collected), ״קליטת חבילה״ (package intake), ״בדיקה״ (inspection), ״זיכוי משלים״ (supplementary refund). Where a phrase was internal jargon ("the 24-hour clock starts now"), it was replaced with what actually happens. Icons are the common ones: truck, store, phone, email, calendar, card. The scan field behaves like the scanner at a real counter. |
+| 3 | User control and freedom | Going back is available at every stage through ״חזרה לשלב קודם״ (Back to previous stage), until the refund is made, with marks kept. Every move to a stage that updates the customer first opens a confirmation popup, which can be dismissed. `Ctrl+Z` returns to the previous action: the stage just completed, the previous request, or the home screen. Leaving or switching requests with unsaved marks asks first, and ״חזרה לטיפול רגיל״ undoes a delay mark. |
+| 4 | Consistency and standards | The layout follows familiar conventions: the search bar at the top center, and the DF logo in the top corner leading to the station home, as on the phone and on most sites. ✕ in the corner of the card and of every popup closes it. Common keys mean what they usually mean: Enter confirms, Esc leaves, Ctrl+Z steps back, `/` jumps to search, `?` opens help. Green is always the one primary action, red is error and cancel, amber is delay, and every status label pairs text with color. The confirm button in a popup repeats the text of the page button that opened it. The request ID, stage names, ״כרטיס שמסתיים ב־״ (card ending in) and the icons match the customer's phone. |
+| 5 | Error prevention | Popups warn the worker before actions that notify the customer and before irreversible ones; the refund popup adds a red ״פעולה בלתי הפיכה״ (Irreversible action) box. A stage cannot be completed until every item is marked; a problem requires a finding, and ״אחר״ (Other) requires a description. Further guards: double-refund protection, a ceiling on corrections, a read-only cancelled request, and safe defaults in popups that could lose work. |
+| 6 | Recognition rather than recall | Every screen shows the information relevant to it. Next to each item: image, size, source order, reason and the customer's choice. At the top of the card: personal information (name, phone, email) and return information (number, opening date, payment card). The amount and destination repeat in the refund popup, and the full item list with each result is at the refund check, so nothing has to be remembered from an earlier screen. |
+| 7 | Flexibility and efficiency of use | Many keyboard shortcuts for workers who will become experienced with the system: `/` search, `S` scan, `↓`/`↑` move through the queue, `1`–`8` filter, `Enter` primary action, `A` mark all received, `D` delay, `B` back a stage, `Ctrl+Z` step back, `Esc` home. Learning them is always open to everyone through the ⓘ button. Also: scan or type plus Enter, ״סימון הכל כהתקבל״ (Mark all received), and a queue filtered and grouped by stage. |
+| 8 | Aesthetic and minimalist design | The screen carries a lot of information, but it is the information a returns worker needs: enough to move between requests (the queue) and everything about the request at hand (the card). It is the maximal minimum, so the screen stays clean and the worker still has it all. Each stage shows only its own decision, duplicate back buttons were removed, and the history and item list are collapsible. |
+| 9 | Help users recognize, diagnose and recover from errors | Every stage shows the current status, so a mismatch is easy to spot; the worker goes back to an earlier stage and fixes it there. Where going back is impossible, as with the refund, the worker gets an extra warning, and Enter does not move forward in that popup, so it cannot be reached by accident and the worker has to pay attention. Messages name the item that is missing and what to do, a search with no match suggests typing the digits under the barcode, and ״בדיקה שנייה״ (Second check) flags a wrong deduction and leads to a linked correction. |
+| 10 | Help and documentation | Information is highlighted and made reachable across the station. The ⓘ button in the header documents every keyboard control. Every stage opens with an info bubble that explains what to do at that stage: what to check, what happens to a missing item, what to type when the barcode does not scan. Popups explain the consequence of each action, such as the 24-hour rule after intake. |
 
-- **Shopify Admin · החזרות.** מסך ההחזר מציג את סכום הפריטים, ניכויים ודמי משלוח, והסכום להחזר מופיע לפני הכפתור. אצלנו: טבלה לפי הזמנה וכרטיס, כי בקשה אחת יכולה לכלול כמה הזמנות.
-- **Loop Returns.** מקדם החלפה לפני זיכוי ומעדכן את הקונה בכל שלב. אצלנו: החלפה וזיכוי באותה בקשה, ושמות שלבים זהים בשני הצדדים.
+### Worker usability-test tasks
 
-### נילסן בעמדת העובד
+The participant acts as a returns-center worker, in `#both` or `#worker` after a refresh.
 
-| # | איפה זה בעמדה |
-|---|---|
-| 1 | תווית שלב בתור ובכרטיס, פס שלבים, מונים בסינון, התראת 24 שעות, היסטוריית טיפול. כל פעולה שמשנה משהו ללקוחה שולחת לה התראה. |
-| 2 | ״מסירה בקופה״, ״השליח אסף״, ״קליטה״, ״בדיקה״, ״זיכוי משלים״. אותם שמות שלבים כמו בנייד. |
-| 3 | ״חזרה לשלב קודם״ לכל שלב עד ביצוע הזיכוי, ביטול בכל חלונית, ״חזרה לטיפול רגיל״, וסגירת הבקשה בלי לשמור את השלב הנוכחי. |
-| 4 | אותו מזהה, אותם צבעים ופעולה ראשית אחת בכל שלב. ״כרטיס שמסתיים ב־״ כמו בנייד. |
-| 5 | חסימה עד שכל פריט מסומן, ממצא חובה בבעיה, חלונית אישור לפני כל מעבר שלב ולפני זיכוי, הגנה מזיכוי כפול, תקרה לתיקון, בקשה שבוטלה לקריאה בלבד. |
-| 6 | תמונה, מידה, הזמנה, כרטיס, סיבה ובחירת הלקוחה ליד כל פריט. הסכום והיעד חוזרים בחלונית. |
-| 7 | סריקה או הקלדה עם Enter, קיצורי מקלדת (רשימה תחת ⓘ), ״סימון הכל כהתקבל״, סינון לפי שלב, תור מקובץ לפי שלב ותאריך. |
-| 8 | בכל שלב מוצג רק המידע וההחלטה של אותו שלב. ההיסטוריה מקופלת. |
-| 9 | הודעות שמציינות איזה פריט חסר ומה לעשות. חיפוש ללא התאמה מציע להקליד את הספרות. ״בדיקה שנייה״ מזהה ניכוי שגוי. |
-| 10 | הנחיה בראש כל שלב: מה בודקים ומה קורה לפריט חסר, ומה להקליד כשהברקוד לא נקרא. |
+1. "There is a request that has been waiting too long. Find it and finish the inspection." Expected: spot R-5097 by its red mark, inspect it and move it to refund approval. `[Nielsen 1, 7]`
+2. "A customer shows the number 5010." (There is none.) "Then he corrects it to 5096." Expected: understand the message, receive R-5096 with the shorts marked missing, and explain the 94 ₪. `[Nielsen 5, 9]`
+3. "Deni handed over sneakers for an exchange and jeans for a refund." After the facilitator creates R-5101 on the phone: handoff, intake, inspection, refund, and explain why 239 ₪ and to which card. `[Decision 3]`
+4. "Deni complains a courier fee was deducted for a defective item." Expected: find R-5094, notice ״בדיקה שנייה״ and make a 35 ₪ correction that shows on the phone. `[Flow 4]`
 
-### משימות לבדיקת שמישות עם עובד
+### Open
 
-נבדק בתפקיד עובד מרכז ההחזרות, ב־`#both` או ב־`#worker` לאחר רענון.
+- The 24-hour alert is shown to the worker only. The customer sees a delay only after the worker marks it. There is no automatic escalation to a manager.
+- The courier fee stays deducted even if every refund item is rejected. An edge case with no defined policy.
+- Reports by product and return reason were not built.
 
-1. ״יש בקשה שמחכה יותר מדי זמן. מצא אותה וסיים את הבדיקה.״ מצופה: זיהוי R-5097 לפי הסימון האדום, בדיקה ומעבר לאישור. `[נילסן 1, 7]`
-2. ״לקוח מראה מספר 5010.״ (אין כזה.) ״אחר כך הוא מתקן ל־5096.״ מצופה: הבנת ההודעה וקליטה של R-5096, כולל סימון המכנסיים כחסרים והסבר של 94 ₪. `[נילסן 5, 9]`
-3. ״דני מסר סניקרס להחלפה וג׳ינס לזיכוי.״ אחרי שהבוחן יוצר R-5101 בנייד: מסירה, קליטה, בדיקה, זיכוי, והסבר למה 239 ₪ ולאיזה כרטיס. `[החלטה 3]`
-4. ״דני מתלונן שנוכו לו דמי שליח על פריט פגום.״ מצופה: איתור R-5094, זיהוי ״בדיקה שנייה״ ותיקון של 35 ₪ שנראה בנייד. `[Flow 4]`
+## 6. Working with the project
 
-### פתוח להמשך
-
-- ההתראה אחרי 24 שעות מוצגת לעובד בלבד. הלקוחה רואה עיכוב רק אחרי שהעובד מסמן אותו. אין הסלמה אוטומטית למנהל.
-- דמי שליח נשארים מנוכים גם אם כל פריטי הזיכוי נפסלו. מקרה קצה שלא הוגדרה לו מדיניות.
-- דוחות לפי מוצר וסיבת החזרה לא נבנו.
-
-## 6. עבודה עם הפרויקט
-
-- הפרויקט בנוי ב־React וב־Vite. הרצה מקומית עם `npm run dev`, בדיקת כללים עם `npm run check` ובנייה עם `npm run build`.
-- `#customer` מציג את הלקוחה בלבד, `#worker` מציג את עמדת העובד, ו־`#both` מציג את שני הממשקים. להדגמה של עדכון משותף משתמשים באותה לשונית. המצב נשמר בזיכרון האפליקציה וחוזר לבקשות הדוגמה ברענון. העמדה עובדת לבד עם בקשות הדוגמה. R-5101 קיימת רק אחרי שיוצרים אותה בנייד באותה לשונית.
-- [App.jsx](src/App.jsx) מחזיק את הטיוטה והניווט. [returnState.js](src/returnState.js) מחזיק את הבקשות וההתראות כ־reducer משותף לשני הצדדים, ו־[notifications.jsx](src/notifications.jsx) את חלונית ההתראות. [rules.js](src/rules.js) מחזיק את כללי הזכאות, השינוי, הביטול והזיכוי. [data.js](src/data.js) מחזיק נתוני הדגמה, מדיניות ההחזרה ואוצר המילים של העמדה. [seed.js](src/seed.js) מחזיק את בקשות הדוגמה בתור. [returnFlow.jsx](src/returnFlow.jsx) ו־[returnStatus.jsx](src/returnStatus.jsx) מחזיקים את מסכי הלקוחה. [workerDemo.jsx](src/workerDemo.jsx) מחזיק את עמדת העובד.
-- כשמתקדמים בצד העובד, יש לשמור על מזהה משותף אחד ועל פירוט לפי פריט והזמנת מקור. להשתמש בכללי הזיכוי המשותפים ולשקף שינוי רלוונטי בצד הלקוחה. לפני שמסמנים דרישה כהושלמה, אפשר לעבור על המסלול באב־הטיפוס מקצה לקצה.
+- Built with React and Vite. Run locally with `npm run dev`, check the rules with `npm run check`, build with `npm run build`.
+- `#customer` shows the customer only, `#worker` the worker station, and `#both` both interfaces. To demo a shared update, use the same tab. State lives in app memory and resets to the demo requests on refresh. The station works alone with the demo requests; R-5101 exists only after it is created on the phone in the same tab.
+- [App.jsx](src/App.jsx) holds the draft and navigation. [returnState.js](src/returnState.js) holds requests and notifications as one reducer shared by both sides, and [notifications.jsx](src/notifications.jsx) the notification panel. [rules.js](src/rules.js) holds the eligibility, change, cancellation and refund rules. [data.js](src/data.js) holds demo data, the return policy and the station's vocabulary. [seed.js](src/seed.js) holds the demo requests in the queue. [returnFlow.jsx](src/returnFlow.jsx) and [returnStatus.jsx](src/returnStatus.jsx) hold the customer screens. [workerDemo.jsx](src/workerDemo.jsx) holds the worker station.
+- When extending the worker side, keep one shared ID and the breakdown per item and source order. Use the shared refund rules and reflect relevant changes on the customer side. Before marking a requirement done, walk the flow end to end in the prototype.

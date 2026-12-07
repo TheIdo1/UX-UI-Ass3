@@ -30,7 +30,7 @@ export const IMG = {
   old2: 'img/old-2.jpg',
 };
 
-export const CUSTOMER = { first: 'דני', last: 'אבדיה', email: 'DeniAvdi@nba.goat', card: '6767' };
+export const CUSTOMER = { first: 'דני', last: 'אבדיה', email: 'DeniAvdi@nba.goat', phone: '052-7184406', card: '6767' };
 
 // Demo return policy and pickup availability.
 export const PICKUP_WINDOWS = ['09:00–13:00', '13:00–17:00'];
@@ -98,7 +98,11 @@ export const ISSUES = [
   { id: 'tags', label: 'חסרות תוויות או אריזה', customer: 'הפריט הגיע ללא התוויות או האריזה המקורית' },
   { id: 'defect', label: 'פגם שלא דווח בבקשה', customer: 'בבדיקה נמצא פגם שלא דווח בבקשה' },
   { id: 'mismatch', label: 'פריט לא תואם להזמנה', customer: 'הפריט שהתקבל אינו הפריט שהוזמן' },
+  { id: 'other', label: 'אחר' },
 ];
+// 'other' has no fixed wording: the worker's own text (check.detail) is shown on both sides.
+export const issueText = (check, side = 'label') => check.issue === 'other'
+  ? check.detail : ISSUES.find(issue => issue.id === check.issue)?.[side];
 export const DELAY_REASONS = ['עומס בקליטה במרכז ההחזרות', 'נדרשת בדיקה נוספת של פריט', 'ממתין לאישור מנהל משמרת'];
 export const CORRECTION_REASONS = ['נוכו דמי שליח בטעות', 'סכום פריט חושב בטעות', 'פיצוי שאושר על ידי מנהל'];
 export const STATION = { name: 'עמדת קליטה 2', worker: 'אורי בן דוד' };

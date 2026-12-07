@@ -26,13 +26,13 @@ const knit = ORDERS.find(order => order.id === 'DF-09921');
 
 export const SEED_RETURNS = [
   seed({
-    id: 'R-5099', customer: { first: 'רון', last: 'אלון', email: 'ron.alon@mail.co.il' },
+    id: 'R-5099', customer: { first: 'רון', last: 'אלון', email: 'ron.alon@mail.co.il', phone: '054-3318902' },
     method: 'store', created: at(1, 18), step: 0, cancelled: true, cancelledAt: hoursAgo(5),
     items: [line('DF-10498', '7781', { id: 'suitcase', name: 'מזוודה קשיחה 24 אינץ׳', variant: 'אפור פחם', price: 499, category: 'luggage', img: IMG.suitcase, reason: 'regret' })],
     log: [{ at: at(1, 18), text: 'הבקשה נפתחה באפליקציה' }, { at: hoursAgo(5), text: 'הלקוח ביטל את הבקשה לפני המסירה' }],
   }),
   seed({
-    id: 'R-5098', customer: { first: 'מאיה', last: 'כהן', email: 'maya.cohen@mail.co.il' },
+    id: 'R-5098', customer: { first: 'מאיה', last: 'כהן', email: 'maya.cohen@mail.co.il', phone: '050-6624175' },
     method: 'courier', pickup: { day: pickupOn(-2), window: PICKUP_WINDOWS[0] }, created: at(4, 21),
     step: 3, handedAt: at(2, 10), receivedAt: hoursAgo(20), eta: addBusinessDays(today, 2),
     items: [line('DF-10530', '2045', { id: 'hat', name: 'כובע קש', variant: 'טבעי · מידה אחת', price: 89, category: 'clothing', img: IMG.home4, reason: 'defect', received: true, check: { ok: true } })],
@@ -44,7 +44,7 @@ export const SEED_RETURNS = [
     ],
   }),
   seed({
-    id: 'R-5097', customer: { first: 'יוסי', last: 'מזרחי', email: 'yossi.m@mail.co.il' },
+    id: 'R-5097', customer: { first: 'יוסי', last: 'מזרחי', email: 'yossi.m@mail.co.il', phone: '053-4471290' },
     method: 'store', created: at(3, 12), step: 2, handedAt: hoursAgo(26), receivedAt: hoursAgo(26),
     eta: addBusinessDays(addDays(today, -1), POLICY.refundBusinessDays),
     items: [line('DF-10466', '5512', { id: 'sandals', name: 'סנדלי עור', variant: 'חום · מידה 42', price: 219, category: 'shoes', img: IMG.home3, reason: 'comfort', received: true })],
@@ -55,7 +55,7 @@ export const SEED_RETURNS = [
     ],
   }),
   seed({
-    id: 'R-5096', customer: { first: 'נועה', last: 'לוי', email: 'noa.levi@mail.co.il' },
+    id: 'R-5096', customer: { first: 'נועה', last: 'לוי', email: 'noa.levi@mail.co.il', phone: '058-2290634' },
     method: 'courier', pickup: { day: pickupOn(0), window: PICKUP_WINDOWS[0] }, created: at(2, 9), cost: POLICY.courierFee,
     step: 1, handedAt: hoursAgo(3),
     items: [
