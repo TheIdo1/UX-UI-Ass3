@@ -38,7 +38,7 @@ export const canChangePickup = (ret, today) => !!ret?.pickup && canCancel(ret) &
   addDays(today, 0) < addDays(ret.pickup.day, -1);
 
 export function exchangeOptions(item) {
-  return ['small', 'big'].includes(item.reason) ? item.sizes ?? [] : [];
+  return item.reason === 'size' ? item.sizes ?? [] : [];
 }
 
 const reasonOf = item => REASONS[item.category]?.find(reason => reason.id === item.reason);

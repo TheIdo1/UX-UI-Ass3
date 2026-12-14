@@ -10,7 +10,7 @@ const item = (order, id, reason, input = {}) => ({
   ...order.items.find(entry => entry.id === id), orderId: order.id, card: order.card,
   reason, outcome: 'refund', ...input,
 });
-const dress = item(recent, 'dress', 'small');
+const dress = item(recent, 'dress', 'size');
 const jeans = item(second, 'jeans', 'regret');
 const pickup = { day: addDays(today, 1), window: PICKUP_WINDOWS[0] };
 
@@ -41,7 +41,7 @@ assert.deepEqual(q.refunds.map(row => row.deduction), [15.46, 19.54]);
 assert.deepEqual(q.refunds.map(row => row.card), [recent.card, second.card]);
 assert.equal(q.eta.getTime(), new Date(2026, 11, 1).getTime());
 
-const exchange = item(recent, 'sneakers', 'small', { outcome: 'exchange', size: '39' });
+const exchange = item(recent, 'sneakers', 'size', { outcome: 'exchange', size: '39' });
 const mixed = quote([jeans, exchange], { method: 'courier', pickup }, today);
 assert.equal(mixed.ready, true);
 assert.equal(mixed.refund, 204);

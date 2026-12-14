@@ -45,8 +45,7 @@ export const POLICY = {
 
 // fault: who pays when this reason is chosen. 'store' = our mistake, 'customer' = the customer's choice.
 const R = {
-  small: { id: 'small', label: 'קטן מדי', fault: 'customer' },
-  big: { id: 'big', label: 'גדול מדי', fault: 'customer' },
+  size: { id: 'size', label: 'לא במידה', fault: 'customer' },
   photo: { id: 'photo', label: 'לא דומה לתמונה באתר', fault: 'customer' },
   defect: { id: 'defect', label: 'יש בו פגם', fault: 'store' },
   wrong: { id: 'wrong', label: 'נשלח מוצר שגוי', fault: 'store' },
@@ -57,8 +56,8 @@ const R = {
 };
 
 export const REASONS = {
-  clothing: [R.small, R.big, R.photo, R.defect, R.wrong, R.regret],
-  shoes: [R.small, R.big, R.comfort, R.defect, R.wrong],
+  clothing: [R.size, R.photo, R.defect, R.wrong, R.regret],
+  shoes: [R.size, R.comfort, R.defect, R.wrong],
   beauty: [R.broken, R.wrong, R.regretSealed],
   luggage: [R.defect, R.wrong, R.regret],
 };

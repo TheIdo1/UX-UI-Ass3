@@ -59,7 +59,7 @@ export const SEED_RETURNS = [
     method: 'courier', pickup: { day: pickupOn(0), window: PICKUP_WINDOWS[0] }, created: at(2, 9), cost: POLICY.courierFee,
     step: 1, handedAt: hoursAgo(3),
     items: [
-      line('DF-10511', '3307', { id: 'shirt', name: 'חולצת פשתן', variant: 'לבן · מידה L', price: 129, category: 'clothing', img: IMG.home1, reason: 'big' }),
+      line('DF-10511', '3307', { id: 'shirt', name: 'חולצת פשתן', variant: 'לבן · מידה L', price: 129, category: 'clothing', img: IMG.home1, reason: 'size' }),
       line('DF-10511', '3307', { id: 'bermuda', name: 'מכנסי ברמודה', variant: 'בז׳ · מידה 32', price: 149, category: 'clothing', img: IMG.home2, reason: 'regret' }),
     ],
     log: [{ at: at(2, 9), text: 'הבקשה נפתחה · דמי שליח 35 ₪ ינוכו מהזיכוי' }, { at: hoursAgo(3), text: 'השליח אסף את הפריטים' }],
